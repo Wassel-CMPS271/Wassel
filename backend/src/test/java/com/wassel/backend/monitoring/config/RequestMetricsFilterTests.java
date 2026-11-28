@@ -75,6 +75,19 @@ class RequestMetricsFilterTests {
 	}
 
 	@Test
+	void onlyTheActuatorPathItselfIsSkippedNotOtherPathsThatStartWithTheSameLetters() throws Exception {
+		call("GET", "/actuator", 200);
+		call("GET", "/actuator/", 200);
+		assertEquals(0, metrics.snapshot().requests().total());
+
+		call("GET", "/actuator-not-an-endpoint", 404);
+		call("GET", "/actuatorx/health", 500);
+
+		assertEquals(2, metrics.snapshot().requests().total());
+		assertEquals(1, metrics.snapshot().requests().serverErrors());
+	}
+
+	@Test
 	void aWrongPasswordIsAFailedSignInButNothingElseTheFilterSees() throws Exception {
 		call("POST", "/api/auth/login", 401);
 		call("POST", "/api/auth/login", 401);
