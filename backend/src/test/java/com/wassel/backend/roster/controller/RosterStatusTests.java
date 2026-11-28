@@ -152,6 +152,43 @@ class RosterStatusTests extends LiveRunCriteriaSupport {
 	}
 
 	@Test
+	void restoringOrResumingAStudentWhoIsStillAStopLeavesThemOnNoRouteAndFreesTheSeat() throws Exception {
+		Bus bus = aBus("Hamra morning run");
+		UUID rami = stopAt("Rami", aParent(), FIRST);
+		UUID salma = stopAt("Salma", aParent(), SECOND);
+		UUID tarek = stopAt("Tarek", aParent(), SECOND);
+		onRoute(bus, rami, salma, tarek);
+		// Data from before the roster rules: an archived and a paused student who are still stops.
+		for (UUID legacy : List.of(rami, salma)) {
+			Student stored = studentRepository.findById(legacy).orElseThrow();
+			stored.setStatus(legacy.equals(rami) ? StudentStatus.INACTIVE : StudentStatus.PAUSED);
+			studentRepository.save(stored);
+		}
+		int seats = seatsLeft(bus);
+
+		assertEquals(200, change(rami, "active").getStatus(), "restored");
+		assertEquals(List.of(salma.toString(), tarek.toString()), stopIds(bus), "the restored student is on no route");
+		assertEquals(seats + 1, seatsLeft(bus), "their seat is free");
+
+		assertEquals(200, change(salma, "active").getStatus(), "resumed");
+		assertEquals(List.of(tarek.toString()), stopIds(bus), "the resumed student is on no route either");
+		assertEquals(seats + 2, seatsLeft(bus));
+		assertEquals("active", statusOf(rami));
+		assertEquals("active", statusOf(salma));
+	}
+
+	@Test
+	void anActiveStudentWhoIsToldToBeActiveStaysOnTheirRoute() throws Exception {
+		Bus bus = aBus("Hamra morning run");
+		UUID rami = stopAt("Rami", aParent(), FIRST);
+		onRoute(bus, rami);
+
+		assertEquals(200, change(rami, "active").getStatus());
+
+		assertEquals(List.of(rami.toString()), stopIds(bus));
+	}
+
+	@Test
 	void aRefusedChangeNeverTakesAnyoneOffARouteAndArchivingAgainRepairsAnArchivedStudentStillOnOne() throws Exception {
 		Bus bus = aBus("Hamra morning run");
 		UUID rami = stopAt("Rami", aParent(), FIRST);
