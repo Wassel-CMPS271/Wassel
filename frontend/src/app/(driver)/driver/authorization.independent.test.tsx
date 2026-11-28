@@ -10,17 +10,13 @@ import DriverTodayPage from "./page";
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/lib/api/auth", async () => ({ ...await vi.importActual("@/lib/api/auth"), me: vi.fn() }));
-// Both source revisions share these spies. The separate unmocked HTTP gate
-// still fails when the production screen uses samples instead of request().
+// Unit-level UI state spies; unmocked transport is covered by the endpoint
+// and confirmation-client independent suites.
 const driverCalls = vi.hoisted(() => ({
   getDriverToday: vi.fn(), startRun: vi.fn(), endRun: vi.fn(), confirmStudent: vi.fn(),
 }));
 vi.mock("@/lib/api/runs", async () => ({
   ...await vi.importActual("@/lib/api/runs"), ...driverCalls,
-}));
-vi.mock("@/lib/api/runs.sample", () => ({
-  getDriverTodaySample: driverCalls.getDriverToday, startRunSample: driverCalls.startRun,
-  endRunSample: driverCalls.endRun, confirmStudentSample: driverCalls.confirmStudent,
 }));
 
 function user(role: Role): AuthUser {

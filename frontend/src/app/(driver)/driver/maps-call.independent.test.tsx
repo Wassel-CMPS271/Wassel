@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDriverToday } from "@/lib/api/runs";
@@ -9,17 +10,13 @@ import DriverTodayPage from "./page";
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
-// Both source revisions share these spies. The separate unmocked HTTP gate
-// still fails when the production screen uses samples instead of request().
+// Unit-level UI state spies; unmocked transport is covered by the endpoint
+// and confirmation-client independent suites.
 const driverCalls = vi.hoisted(() => ({
   getDriverToday: vi.fn(), startRun: vi.fn(), endRun: vi.fn(), confirmStudent: vi.fn(),
 }));
 vi.mock("@/lib/api/runs", async () => ({
   ...await vi.importActual("@/lib/api/runs"), ...driverCalls,
-}));
-vi.mock("@/lib/api/runs.sample", () => ({
-  getDriverTodaySample: driverCalls.getDriverToday, startRunSample: driverCalls.startRun,
-  endRunSample: driverCalls.endRun, confirmStudentSample: driverCalls.confirmStudent,
 }));
 // Standalone page tests supply the authenticated user normally supplied by
 // DriverLayout. The authorization suite exercises the actual RoleGuard.
@@ -84,11 +81,15 @@ describe("SCRUM-245 independent maps and call acceptance criteria", () => {
 
   it("makes both native links keyboard-accessible and at least 44px tall", async () => {
     const row = await show();
-    for (const name of [/open (in maps|directions to)/i, /call .*parent/i]) {
-      const link = within(row).getByRole("link", { name });
-      expect(link).toHaveAttribute("href");
-      expect(link.tabIndex).toBeGreaterThanOrEqual(0);
-      expect(Number.parseFloat(getComputedStyle(link).minHeight)).toBeGreaterThanOrEqual(44);
+    const keyboard = userEvent.setup();
+    const links = [/open (in maps|directions to)/i, /call .*parent/i].map(name => within(row).getByRole("link", { name }));
+    const visited = new Set<Element>();
+    const limit = document.querySelectorAll("a[href], button, input, select, textarea, [tabindex]").length + 1;
+    for (let press = 0; press < limit && visited.size < links.length; press++) {
+      await keyboard.tab();
+      if (links.some(link => link === document.activeElement)) visited.add(document.activeElement!);
     }
+    expect(visited).toEqual(new Set(links));
+    for (const link of links) expect(Number.parseFloat(getComputedStyle(link).minHeight)).toBeGreaterThanOrEqual(44);
   });
 });

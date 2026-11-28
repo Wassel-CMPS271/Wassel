@@ -12,17 +12,13 @@ const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 import { RunAction } from "./RunAction";
 
-// Both source revisions share these spies. The separate unmocked HTTP gate
-// still fails when the production screen uses samples instead of request().
+// Unit-level UI state spies; unmocked transport is covered by the endpoint
+// and confirmation-client independent suites.
 const driverCalls = vi.hoisted(() => ({
   getDriverToday: vi.fn(), startRun: vi.fn(), endRun: vi.fn(), confirmStudent: vi.fn(),
 }));
 vi.mock("@/lib/api/runs", async () => ({
   ...await vi.importActual("@/lib/api/runs"), ...driverCalls,
-}));
-vi.mock("@/lib/api/runs.sample", () => ({
-  getDriverTodaySample: driverCalls.getDriverToday, startRunSample: driverCalls.startRun,
-  endRunSample: driverCalls.endRun, confirmStudentSample: driverCalls.confirmStudent,
 }));
 
 // Standalone page tests supply the authenticated user normally supplied by
@@ -239,79 +235,14 @@ describe("SCRUM-244: legal actions and observable state changes", () => {
     render(<RunAction run={run({ state: action === "start" ? "NOT_STARTED" : "IN_PROGRESS", stops: [] })} onRunChange={onChange} />);
     fireEvent.click(screen.getByRole("button", { name: action === "start" ? "Start run" : "End run" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/something went wrong.*try again/i);
-    expect(screen.queryByText("internal details")).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("internal details");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await act(async () => {});
     expect(call).toHaveBeenCalledTimes(2);
     expect(onChange).toHaveBeenCalledWith(updated);
   });
 
-  it("drops a 409 confirmation, refetches the day and permits a new scoped tap with a new key", async () => {
-    const updated = run({ stops: [student(1, { confirmation: { status: "NOT_PRESENT", at: instant } }), student(2)] });
-    const detail = "Run is NOT_STARTED, so it cannot be confirmed";
-    vi.mocked(confirmStudent).mockRejectedValueOnce(new ApiError(409, detail)).mockResolvedValueOnce(updated);
-    await show(day([run({ stops: [student(1), student(2)] })]));
-    fireEvent.click(within(row()).getByRole("button", { name: "Not present" }));
-    expect(await within(row()).findByRole("alert")).toHaveTextContent(detail);
-    await waitFor(() => expect(getDriverToday).toHaveBeenCalledTimes(2));
-    expect(within(row(2)).queryByRole("alert")).not.toBeInTheDocument();
-    expect(within(row(2)).getByRole("button", { name: "Picked up" })).toBeEnabled();
-    expect(within(row()).queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
-    expect(confirmStudent).toHaveBeenCalledTimes(1);
-    expect(replayCalls.confirm).toHaveBeenCalledTimes(1);
-    const firstKey = replayCalls.confirm.mock.calls[0][0].clientRequestId;
-    expect(firstKey).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
-    // The fresh day permits the action again. Only this explicit new tap may
-    // enqueue a new key; a 409 is never retried through the old item's Try again.
-    await waitFor(() => expect(within(row()).getByRole("button", { name: "Not present" })).toBeEnabled());
-    fireEvent.click(within(row()).getByRole("button", { name: "Not present" }));
-    await waitFor(() => expect(confirmStudent).toHaveBeenCalledTimes(2));
-    await within(row()).findByText(/^Sent.*Not present/i);
-    expect(within(row()).getByText(/done.*not present/i)).toBeVisible();
-    expect(vi.mocked(confirmStudent).mock.calls[1]).toEqual(vi.mocked(confirmStudent).mock.calls[0]);
-    expect(replayCalls.confirm).toHaveBeenCalledTimes(2);
-    const nextKey = replayCalls.confirm.mock.calls[1][0].clientRequestId;
-    expect(nextKey).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
-    expect(nextKey).not.toBe(firstKey);
-    expect(within(row()).queryByRole("alert")).not.toBeInTheDocument();
-    expect(within(row(2)).queryByRole("alert")).not.toBeInTheDocument();
-  });
-
-  it.each([500, 429, 408])("keeps an HTTP %s confirmation scoped and retries the same status and key", async status => {
-    const updated = run({ stops: [student(1, { confirmation: { status: "NOT_PRESENT", at: instant } }), student(2)] });
-    const detail = "Confirmation service temporarily unavailable";
-    vi.mocked(confirmStudent).mockRejectedValueOnce(new ApiError(status, detail)).mockResolvedValueOnce(updated);
-    await show(day([run({ stops: [student(1), student(2)] })]));
-    fireEvent.click(within(row()).getByRole("button", { name: "Not present" }));
-    // The contract exposes a generic retryable status, not an upstream detail.
-    const statusMessage = await within(row()).findByText(/^Couldn't send/);
-    expect(statusMessage).toBeVisible();
-    expect(statusMessage.closest("[aria-live]")).toHaveAttribute("aria-live", "polite");
-    expect(screen.queryByText(detail)).not.toBeInTheDocument();
-    // Let the failed drain finish before the explicit retry starts another one.
-    // Keep real timers: replacing them mid-render strands Motion's frame loop.
-    await act(() => new Promise(resolve => setTimeout(resolve, 50)));
-    expect(within(row(2)).queryByRole("alert")).not.toBeInTheDocument();
-    expect(within(row(2)).queryByText(/^Couldn't send/)).not.toBeInTheDocument();
-    expect(within(row(2)).queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
-    expect(within(row(2)).getByRole("button", { name: "Picked up" })).toBeEnabled();
-    expect(confirmStudent).toHaveBeenCalledTimes(1);
-    const firstKey = replayCalls.confirm.mock.calls[0][0].clientRequestId;
-    expect(firstKey).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
-    fireEvent.click(within(row()).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(confirmStudent).toHaveBeenCalledTimes(2));
-    await within(row()).findByText(/^Sent.*Not present/i);
-    expect(confirmStudent).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(confirmStudent).mock.calls[1]).toEqual(vi.mocked(confirmStudent).mock.calls[0]);
-    expect(replayCalls.confirm).toHaveBeenCalledTimes(2);
-    expect(replayCalls.confirm.mock.calls[1][0].clientRequestId).toBe(firstKey);
-    expect(within(row()).getByText(/^Sent.*Not present/i)).toBeVisible();
-    expect(within(row()).getByText(/done.*not present/i)).toBeVisible();
-    expect(within(row()).queryByRole("alert")).not.toBeInTheDocument();
-    expect(within(row()).queryByText(/^Couldn't send/)).not.toBeInTheDocument();
-    expect(within(row()).queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
-    expect(getDriverToday).toHaveBeenCalledTimes(1);
-  });
+  // Replay error/status integration lives in confirmation-client.independent.test.tsx.
 
   it("warns before ending with outstanding stops, supports Cancel and keyboard Escape", async () => {
     render(<RunAction run={run()} onRunChange={vi.fn()} />);

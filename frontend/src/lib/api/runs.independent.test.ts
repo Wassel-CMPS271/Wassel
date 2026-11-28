@@ -1,3 +1,4 @@
+import { confirmationReplayApi } from "./confirmationReplay";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { confirmStudent, endRun, getDriverToday, startRun } from "./runs";
 import { ApiError } from "./errors";
@@ -44,4 +45,15 @@ describe("SCRUM-243/244 real HTTP adapter contract", () => {
     fetch.mockResolvedValue(new Response(JSON.stringify({ detail: "Run is FINISHED, so it cannot be started" }), { status: 409 }));
     await expect(startRun(run().id)).rejects.toEqual(new ApiError(409, "Run is FINISHED, so it cannot be started"));
   });
+});
+
+it.each([409, 500, 429, 408])("maps replay HTTP %s through request() while preserving the exact wire body", async status => {
+  const input = { runId: run().id, studentId: student(1).studentId, status: "NOT_PRESENT" as const, clientRequestId: "90000000-0000-4000-8000-000000000250" };
+  const detail = "Replay refused [diagnostic]";
+  fetch.mockResolvedValue(Response.json({ detail }, { status, headers: status === 429 ? { "Retry-After": "7" } : undefined }));
+  const pending = confirmationReplayApi.confirm(input);
+  await expect(pending).rejects.toBeInstanceOf(ApiError);
+  await expect(pending).rejects.toMatchObject({ status, message: detail, retryAfterSeconds: status === 429 ? 7 : undefined });
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`/api/driver/runs/${input.runId}/students/${input.studentId}/confirmation$`)), expect.objectContaining({ method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: input.status, clientRequestId: input.clientRequestId }) }));
 });

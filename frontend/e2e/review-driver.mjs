@@ -19,7 +19,7 @@ if (checkout === source) throw new Error("Use a separate detached candidate work
 const git = (...args) => execFileSync("git", args, { cwd: checkout, encoding: "utf8", windowsHide: true }).trim();
 if (git("rev-parse", "HEAD") !== options.head) throw new Error("Candidate head differs from requested SHA");
 if (git("status", "--porcelain", "--untracked-files=no")) throw new Error("Candidate has tracked changes; preserve them and use a clean checkout");
-const suites = ["driver", "maps-call", "authorization", "real-endpoint"].map(name => `src/app/(driver)/driver/${name}.independent.test.tsx`);
+const suites = ["driver", "confirmation-client", "maps-call", "authorization", "real-endpoint"].map(name => `src/app/(driver)/driver/${name}.independent.test.tsx`);
 suites.push("src/lib/api/runs.independent.test.ts");
 function overlay(path, content) {
   const target = resolve(checkout, path);
@@ -67,8 +67,14 @@ else {
   command = [`e2e/${launcherName}`, "--suite=auth"];
 }
 console.log(`Independent ${mode} review of ${options.head}; candidate production source unchanged.`);
-let result;
-try { result = spawnSync(process.execPath, command, { cwd: resolve(checkout, "frontend"), env: process.env, stdio: "inherit", windowsHide: true }); }
-finally { if (git("status", "--porcelain", "--untracked-files=no")) throw new Error("Candidate tracked files changed during verification; investigate before proceeding"); }
-if (result.error) throw result.error;
-process.exitCode = result.status ?? 1;
+const result = spawnSync(process.execPath, command, { cwd: resolve(checkout, "frontend"), env: process.env, stdio: "inherit", windowsHide: true });
+let preservationError;
+try {
+  if (git("status", "--porcelain", "--untracked-files=no")) throw new Error("Candidate tracked files changed during verification; investigate before proceeding");
+} catch (error) { preservationError = error; }
+// A preservation error must not mask the actual runner error or failing exit.
+if (result.error || result.status !== 0) {
+  if (preservationError) console.error(preservationError);
+  if (result.error) throw result.error;
+  process.exitCode = result.status ?? 1;
+} else if (preservationError) throw preservationError;

@@ -1,10 +1,32 @@
 name: Independent integrated Driver E2E
 on:
   push:
-    branches: [test/SCRUM-250-driver-screen-tests, develop]
+    branches: [develop]
+    paths:
+      - 'backend/**'
+      - 'frontend/src/**'
+      - 'frontend/e2e/driver-client-review.e2e.ts'
+      - 'frontend/e2e/review-driver-integrated.mjs'
+      - 'frontend/e2e/run.mjs'
+      - 'frontend/e2e/auth-helpers.ts'
+      - 'frontend/playwright.config.ts'
+      - 'frontend/package*.json'
+      - 'docs/contracts/**'
+      - '.github/workflows/driver-acceptance-e2e.yml'
   pull_request:
     types: [opened, synchronize, reopened]
     branches: [develop]
+    paths:
+      - 'backend/**'
+      - 'frontend/src/**'
+      - 'frontend/e2e/driver-client-review.e2e.ts'
+      - 'frontend/e2e/review-driver-integrated.mjs'
+      - 'frontend/e2e/run.mjs'
+      - 'frontend/e2e/auth-helpers.ts'
+      - 'frontend/playwright.config.ts'
+      - 'frontend/package*.json'
+      - 'docs/contracts/**'
+      - '.github/workflows/driver-acceptance-e2e.yml'
   workflow_dispatch:
 permissions:
   contents: read
