@@ -36,8 +36,8 @@ import com.wassel.backend.schools.exception.CalendarDateConflictException;
 import com.wassel.backend.schools.exception.HolidayAlreadyExistsException;
 import com.wassel.backend.schools.exception.HolidayNotFoundException;
 import com.wassel.backend.schools.exception.InvalidSchoolTimesException;
-import com.wassel.backend.students.exception.InvalidStopOrderException;
 import com.wassel.backend.students.exception.InvalidImportException;
+import com.wassel.backend.students.exception.InvalidStopOrderException;
 import com.wassel.backend.students.exception.StudentAlreadyExistsException;
 import com.wassel.backend.students.exception.StudentNotActiveException;
 import com.wassel.backend.students.exception.StudentNotFoundException;
@@ -194,8 +194,6 @@ public class GlobalExceptionHandler {
 		return problem;
 	}
 
-	// Same shape again, keyed by "guardianPhone", for a student that looks like a duplicate of
-	// an existing one (same name and guardian phone) within a school.
 	// A whole import that cannot be read as a list of numbered rows (SCRUM-300): the same "Validation failed" body as a
 	// field error, keyed "students".
 	@ExceptionHandler(InvalidImportException.class)
@@ -204,6 +202,8 @@ public class GlobalExceptionHandler {
 		return validationProblem("students", ex.getMessage());
 	}
 
+	// Same shape again, keyed by "guardianPhone", for a student that looks like a duplicate of
+	// an existing one (same name and guardian phone) within a school.
 	@ExceptionHandler(StudentAlreadyExistsException.class)
 	public ProblemDetail handleStudentAlreadyExists(StudentAlreadyExistsException ex) {
 		logRejected(ex);

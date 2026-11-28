@@ -17,6 +17,7 @@ import org.mockito.ArgumentCaptor;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -30,6 +31,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -55,6 +57,10 @@ class StudentImportServiceTests {
 		repository = mock(StudentRepository.class);
 		geocoder = mock(Geocoder.class);
 		when(repository.saveAllAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+		// Stands in for the database's upper(): letter case ignored, the two names kept apart.
+		when(repository.nameKey(anyString(), anyString())).thenAnswer(
+				call -> call.getArgument(0).toString().toUpperCase(Locale.ROOT) + "|"
+						+ call.getArgument(1).toString().toUpperCase(Locale.ROOT));
 		service = new StudentService(repository, mock(UserService.class), geocoder,
 				Validation.buildDefaultValidatorFactory().getValidator());
 	}
@@ -253,15 +259,13 @@ class StudentImportServiceTests {
 
 	@Test
 	void aRepeatInsideTheRequestNamesTheFirstCopyEvenInAnotherLetterCase() {
-		when(repository.sameName("Nour", "Haddad", "NOUR", "haddad")).thenReturn(true);
-
 		ImportStudentsResponse response = send(row(2, "Nour", "Haddad", "+961 3 123 456"),
 				row(6, "NOUR", "haddad", "+961 3 123 456"), row(9, "Nour", "Haddad", "+961 3 123 456"));
 
 		assertEquals("created", response.results().get(0).status());
 		assertEquals(Map.of("guardianPhone", "Same student and guardian phone as row 2."),
 				response.results().get(1).errors());
-		// Exactly equal: no need to ask the database, and still named after the FIRST copy, not row 6.
+		// Still named after the FIRST copy, not row 6.
 		assertEquals(Map.of("guardianPhone", "Same student and guardian phone as row 2."),
 				response.results().get(2).errors());
 		assertEquals(1, saved().size());
@@ -269,23 +273,38 @@ class StudentImportServiceTests {
 
 	@Test
 	void theLetterCaseComparisonIsTheDatabasesNotJavas() {
-		// Same phone, names Java's equals() says differ: the answer comes from the database, here "not the same".
-		when(repository.sameName(anyString(), anyString(), anyString(), anyString())).thenReturn(false);
+		// Same phone, names Java's toUpperCase says are equal: the key comes from the database, here "not the same".
+		when(repository.nameKey("Strasse", "B")).thenReturn("a");
+		when(repository.nameKey("STRASSE", "B")).thenReturn("b");
 
 		ImportStudentsResponse response = send(row(2, "Strasse", "B", "+961 3 123 456"),
 				row(3, "STRASSE", "B", "+961 3 123 456"));
 
 		assertEquals(2, response.created());
-		verify(repository).sameName("Strasse", "B", "STRASSE", "B");
+		verify(repository).nameKey("Strasse", "B");
+		verify(repository).nameKey("STRASSE", "B");
 	}
 
 	@Test
-	void theSameNameWithAnotherPhoneIsADifferentStudentAndIsNotCompared() {
+	void manyRowsOnOnePhoneCostOneKeyQueryEachNotOnePerPair() {
+		// Siblings or a shared placeholder phone: 500 rows would have meant about 125,000 comparisons through the database.
+		List<ImportStudentRow> rows = IntStream.rangeClosed(1, 500)
+				.mapToObj(i -> row(i, "First" + i, "Last", "+961 3 123 456")).toList();
+
+		assertEquals(500, service.importStudents(SCHOOL, new ImportStudentsRequest(rows)).created());
+
+		verify(repository, times(500)).nameKey(anyString(), anyString());
+		verify(repository, times(500))
+				.existsBySchoolIdAndFirstNameIgnoreCaseAndLastNameIgnoreCaseAndGuardianPhone(any(), anyString(),
+						anyString(), anyString());
+	}
+
+	@Test
+	void theSameNameWithAnotherPhoneIsADifferentStudent() {
 		ImportStudentsResponse response = send(row(2, "Nour", "Haddad", "+961 3 123 456"),
 				row(3, "Nour", "Haddad", "+961 3 123 457"));
 
 		assertEquals(2, response.created());
-		verify(repository, never()).sameName(anyString(), anyString(), anyString(), anyString());
 	}
 
 	@Test

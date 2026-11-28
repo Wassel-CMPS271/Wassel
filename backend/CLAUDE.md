@@ -266,7 +266,7 @@ that's the structure this codebase moved away from.
   (200 even when every row is rejected). `StudentService.importStudents` checks the request as a whole first (1 to 500 rows, a row number
   of 1 or more on each, no repeated row number: `InvalidImportException`, a 400 keyed `students`), then each row on its own: the same
   `CreateStudentRequest` constraints as single create through an injected `Validator` (one message per field, "is required" wins), then a repeat
-  of an earlier row of the request (named by its row number; letter case compared by the database through `StudentRepository.sameName`, so
+  of an earlier row of the request (named by its row number; letter case compared by the database through `StudentRepository.nameKey` (one query per valid row, keys compared in memory), so
   it agrees with single create's `...IgnoreCase` query), then the roster. The created rows are saved together in the one transaction, in
   request order, with no address, route or parent and no geocoding. `dto/CleanText` is the one trim (non-breaking spaces and a leading byte-order
   mark too) for single create and import. Length limits on `CreateStudentRequest` (names 100, grade 50) make a too-long value a field error

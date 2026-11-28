@@ -141,9 +141,10 @@ public class StudentService {
 	 * nobody. No address is read, so nothing is geocoded.
 	 *
 	 * <p>The roster is asked with the same derived query as single create. A repeat inside the request is a repeat when
-	 * the guardian phone is equal and {@link StudentRepository#sameName} says the names are, so both use the database's
-	 * own letter-case comparison. Known limit (as for single create): the check is read-then-write, and no unique index
-	 * backs it.
+	 * the guardian phone is equal and {@link StudentRepository#nameKey} gives the names the same key, so both use the
+	 * database's own letter-case comparison. That is one short query per row, with the keys compared in memory: 500
+	 * siblings on one phone cost 500 key queries, not one per pair. Known limit (as for single create): the check is
+	 * read-then-write, and no unique index backs it.
 	 */
 	@Transactional
 	public ImportStudentsResponse importStudents(UUID schoolId, ImportStudentsRequest request) {
@@ -165,8 +166,8 @@ public class StudentService {
 			throw new InvalidImportException("Row " + repeated + " appears more than once.");
 		}
 
-		// Valid rows seen so far, by guardian phone: what a later row is compared with.
-		Map<String, List<ImportStudentRow>> earlierByPhone = new HashMap<>();
+		// Valid rows seen so far: guardian phone, then name key, to the row number of the first copy.
+		Map<String, Map<String, Integer>> earlierByPhone = new HashMap<>();
 		List<ImportRowResult> results = new ArrayList<>();
 		// For each created row, its place in results and the entity that will carry its id once saved.
 		List<Integer> createdAt = new ArrayList<>();
@@ -176,10 +177,7 @@ public class StudentService {
 					row.guardianName(), row.guardianPhone(), null);
 			Map<String, String> errors = fieldErrors(clean);
 			if (errors.isEmpty()) {
-				errors = duplicateErrors(schoolId, clean, earlierByPhone);
-				earlierByPhone.computeIfAbsent(clean.guardianPhone(), phone -> new ArrayList<>())
-						.add(new ImportStudentRow(row.row(), clean.firstName(), clean.lastName(), clean.grade(),
-								clean.guardianName(), clean.guardianPhone()));
+				errors = duplicateErrors(schoolId, row.row(), clean, earlierByPhone);
 			}
 			if (!errors.isEmpty()) {
 				results.add(ImportRowResult.rejected(row.row(), errors));
@@ -214,17 +212,14 @@ public class StudentService {
 		return errors;
 	}
 
-	private Map<String, String> duplicateErrors(UUID schoolId, CreateStudentRequest request,
-			Map<String, List<ImportStudentRow>> earlierByPhone) {
-		// A repeat of an earlier row is named as such even when that row was itself already in the roster.
-		for (ImportStudentRow earlier : earlierByPhone.getOrDefault(request.guardianPhone(), List.of())) {
-			boolean sameName = (earlier.firstName().equals(request.firstName())
-					&& earlier.lastName().equals(request.lastName()))
-					|| studentRepository.sameName(earlier.firstName(), earlier.lastName(), request.firstName(),
-							request.lastName());
-			if (sameName) {
-				return Map.of("guardianPhone", "Same student and guardian phone as row " + earlier.row() + ".");
-			}
+	private Map<String, String> duplicateErrors(UUID schoolId, Integer row, CreateStudentRequest request,
+			Map<String, Map<String, Integer>> earlierByPhone) {
+		// A repeat of an earlier row is named as such even when that row was itself already in the roster, and a later
+		// copy names the first one.
+		Map<String, Integer> sameNames = earlierByPhone.computeIfAbsent(request.guardianPhone(), phone -> new HashMap<>());
+		Integer first = sameNames.putIfAbsent(studentRepository.nameKey(request.firstName(), request.lastName()), row);
+		if (first != null) {
+			return Map.of("guardianPhone", "Same student and guardian phone as row " + first + ".");
 		}
 		if (studentRepository.existsBySchoolIdAndFirstNameIgnoreCaseAndLastNameIgnoreCaseAndGuardianPhone(schoolId,
 				request.firstName(), request.lastName(), request.guardianPhone())) {
