@@ -1,4 +1,4 @@
-# SCRUM-250 â€” Independent driver frontend verification
+# SCRUM-250 — Independent driver frontend verification
 
 Updated **29 November 2026 (Asia/Beirut)** for [PR #148](https://github.com/Wassel-CMPS271/Wassel/pull/148), branch `test/SCRUM-250-driver-screen-tests`, targeting `develop`. This is a **regular PR, not Draft**. Majd's [latest formal review](https://github.com/Wassel-CMPS271/Wassel/pull/148#pullrequestreview-6099690316) requests changes; independent re-review/approval remains his decision. No approval or merge is implied by this report.
 
@@ -49,7 +49,16 @@ Loading/empty/holiday, absent/all-absent stops, legal transitions, duplicate pre
 
 The initial added client-mapping probe used the wrong metadata property name; it was corrected to the existing public `retryAfterSeconds` field. All status/key/privacy assertions remain and the complete rerun passes. Existing React `act(...)` warnings are preserved in execution evidence; they are not hidden or classified as product failures.
 
-The required normal CI `frontend-build` still runs the **complete regression with V8 coverage and the unchanged 86.6% floor**, plus full lint/build. Its per-revision result, normal backend/authentication/routing/parent browser checks, and the dedicated real PostgreSQL/Flyway Driver scenario are published in [PR #148 Checks](https://github.com/Wassel-CMPS271/Wassel/pull/148/checks). The new pushed revision must pass those jobs; a queued check is not a pass. New hosted regression counts/browser results are not inferred from the focused local run.
+The code revision **bc31aca3f8fb9772cea910e68e95148e6a690894** now has actual new hosted verification:
+
+| Hosted check on bc31aca | Actual result |
+| --- | --- |
+| [Full frontend PR CI](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46199981045/job/141149839672) | **1,925 passed, 0 unexpected failures**, with **1 existing expected failure and 5 existing skips** (1,931 cases, 117 passing files); full audit/lint/build passed |
+| Coverage | **92.26% (4,675 / 5,067)**; unchanged **86.6%** line floor passed |
+| [Real integrated Driver browser](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46199981146/job/141149769800) | **1/1 passed**, actual PostgreSQL + Flyway seed, real authentication/2FA/business APIs; device GPS simulated |
+| [Backend PR CI](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46199981045/job/141149839687) | Maven verify passed; no test failures/errors |
+
+Normal PR authentication, absences, routing success/failure/cleanup and parent integration browser checks also pass on that code revision. The report-only UTF-8/header and hosted-evidence follow-up does not change any test, runner or production source. Later automatic checks must still be read on their own SHA in [PR #148 Checks](https://github.com/Wassel-CMPS271/Wassel/pull/148/checks); no queued job is represented as a pass. All native failure behavior and coverage floors are retained.
 
 For the prior source **45d33ee**, normal [PR CI](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46137175641), [push CI](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46137175642) and [real Driver E2E](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46137175626) are already green. These are dated baseline results, not new-source browser execution claims. The browser scenario uses real authentication/2FA and business APIs; device GPS is simulated. Physical-device GPS and the full cross-tab matrix are outside this Driver acceptance slice.
 
