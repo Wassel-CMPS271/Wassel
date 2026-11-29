@@ -1,5 +1,14 @@
 # SCRUM-295 — independent Sprint 5 verification
 
+## 29 November 2026 — monitoring and metrics evidence recheck
+
+Rechecked latest develop **f29b72e**, PR #193 and existing #183 head **c340397**. Monitoring PR #193 remains open/unmerged at the same README-only source, with green executed CI and no formal review. Five fresh public GETs returned 200 around **09:55 Asia/Beirut**; both monitors are up but there are still **0 incidents**, hidden target/cadence settings and no delivered alert receipts or disposable monitored target. SCRUM-291 has no new evidence attachments/comments.
+
+The reported metrics-prefix bug is **unfixed**: latest actual CI on c340397 is **16/17**, failing only the lookalike `/actuator-not-an-endpoint` count (expected 1, actual 0). Fresh local verifier controls pass **93/93**, no skips. No long load, coverage control or gated measurement was repeated.
+
+See the [current follow-up and precise owner actions](2026-11-29-monitoring-follow-up.md) and [sanitized evidence](evidence/2026-11-29-monitoring-follow-up.json). Earlier reports and failures below remain preserved. **PR #183 remains Draft**; no production code, teammate branch, Jira status or merge changed.
+
+
 ## 29 November 2026 — metrics handoff and PR #193 review
 
 Reported the confirmed metrics-prefix defect directly to **@MoustafaHashem-tech** in [PR #187 comment 7246906159](https://github.com/Wassel-CMPS271/Wassel/pull/187#issuecomment-7246906159), including exact expected/actual counters, failing CI, reproduction and the unapplied owner fix. The posted comment was read back successfully.
