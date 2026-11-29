@@ -2,6 +2,7 @@ package com.wassel.backend.runs.service;
 
 import com.wassel.backend.routes.service.ActiveRunGuard;
 import com.wassel.backend.runs.entity.ConfirmationStatus;
+import com.wassel.backend.runs.entity.Run;
 import com.wassel.backend.runs.entity.RunDirection;
 import com.wassel.backend.runs.entity.RunState;
 import com.wassel.backend.runs.repository.ConfirmationOnRun;
@@ -54,9 +55,24 @@ class RunActiveRunGuard implements ActiveRunGuard {
 
 	@Override
 	public Optional<String> blockReasonForRouteChange(UUID schoolId, UUID routeId, String routeName) {
-		return runRepository.findBySchoolIdAndRunDateAndRouteIdIn(schoolId, LocalDate.now(clock), List.of(routeId))
+		return blockReason(schoolId, routeId, routeName, "Change the driver or vehicle");
+	}
+
+	@Override
+	public Optional<String> blockReasonForRouteDelete(UUID schoolId, UUID routeId, String routeName) {
+		return blockReason(runRepository.findLockedBySchoolIdAndRouteIdAndRunDateOrderByIdAsc(schoolId, routeId,
+				LocalDate.now(clock)), routeName, "Delete it");
+	}
+
+	private Optional<String> blockReason(UUID schoolId, UUID routeId, String routeName, String afterwards) {
+		return blockReason(runRepository.findBySchoolIdAndRunDateAndRouteIdIn(schoolId, LocalDate.now(clock),
+				List.of(routeId)), routeName, afterwards);
+	}
+
+	private static Optional<String> blockReason(List<Run> todaysRuns, String routeName, String afterwards) {
+		return todaysRuns
 				.stream().filter(run -> run.getState() == RunState.IN_PROGRESS).findFirst()
-				.map(run -> "Route \"%s\" has its %s run in progress. Change the driver or vehicle after it ends."
-						.formatted(routeName, run.getDirection() == RunDirection.MORNING ? "morning" : "afternoon"));
+				.map(run -> "Route \"%s\" has its %s run in progress. %s after it ends.".formatted(routeName,
+						run.getDirection() == RunDirection.MORNING ? "morning" : "afternoon", afterwards));
 	}
 }
