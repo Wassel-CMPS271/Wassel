@@ -702,7 +702,8 @@ that's the structure this codebase moved away from.
   `docs/contracts/roster.md`. A new module because both touch the students and the routes, and `students` never imports
   `routes`; it stores nothing and nothing depends on it. `RosterService.changeStatus` checks the change first
   (`StudentService.requireChange`: the one refused change is archived to paused, 409), then takes a student who is
-  becoming `PAUSED` or `INACTIVE` off their route (`RouteService.releaseFromRoute`, which refuses, 409, a student on a bus
+  becoming `PAUSED` or `INACTIVE`, or who is going back to `ACTIVE` from another status (SCRUM-302: a legacy student can
+  still be a stop), off their route (`RouteService.releaseFromRoute`, which refuses, 409, a student on a bus
   today exactly as `removeStudent` does) and sets the status, in one transaction, so a refusal never takes anyone off a
   route and a change either happens whole or not at all. The status column's check constraint was widened to
   `PAUSED` in V17; `INACTIVE` kept its name and means archived, so the roster filter, the frontend's `active | inactive` and

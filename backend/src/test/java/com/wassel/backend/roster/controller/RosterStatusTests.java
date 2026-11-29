@@ -158,7 +158,7 @@ class RosterStatusTests extends LiveRunCriteriaSupport {
 		UUID salma = stopAt("Salma", aParent(), SECOND);
 		UUID tarek = stopAt("Tarek", aParent(), SECOND);
 		onRoute(bus, rami, salma, tarek);
-		// Data from before the roster rules: an archived and a paused student who are still stops.
+		// Simulates data from before the roster rules (SCRUM-270): an archived and a paused student who are still stops.
 		for (UUID legacy : List.of(rami, salma)) {
 			Student stored = studentRepository.findById(legacy).orElseThrow();
 			stored.setStatus(legacy.equals(rami) ? StudentStatus.INACTIVE : StudentStatus.PAUSED);
@@ -166,7 +166,9 @@ class RosterStatusTests extends LiveRunCriteriaSupport {
 		}
 		int seats = seatsLeft(bus);
 
-		assertEquals(200, change(rami, "active").getStatus(), "restored");
+		MockHttpServletResponse restored = change(rami, "active");
+		assertEquals(200, restored.getStatus(), "restored");
+		assertNull(JsonPath.read(restored.getContentAsString(), "$.route"), "the response shows no route");
 		assertEquals(List.of(salma.toString(), tarek.toString()), stopIds(bus), "the restored student is on no route");
 		assertEquals(seats + 1, seatsLeft(bus), "their seat is free");
 
@@ -175,6 +177,26 @@ class RosterStatusTests extends LiveRunCriteriaSupport {
 		assertEquals(seats + 2, seatsLeft(bus));
 		assertEquals("active", statusOf(rami));
 		assertEquals("active", statusOf(salma));
+	}
+
+	@Test
+	void restoringAStudentWhoIsStillAStopAndOnABusTodayIsRefusedUntilTheRunEnds() throws Exception {
+		Trip t = aStartedTrip("Hamra morning run");
+		assertEquals(200, confirm(t.bus(), t.run(), t.first(), "PICKED_UP").getStatus());
+		// Simulates data from before the roster rules: archived, yet still a stop with a confirmation today.
+		Student stored = studentRepository.findById(t.first()).orElseThrow();
+		stored.setStatus(StudentStatus.INACTIVE);
+		studentRepository.save(stored);
+
+		MockHttpServletResponse refused = change(t.first(), "active");
+
+		assertEquals(409, refused.getStatus(), refused.getContentAsString());
+		assertEquals("inactive", statusOf(t.first()), "the refusal changed no status");
+		assertTrue(stopIds(t.bus()).contains(t.first().toString()), "and left them on the route");
+
+		assertEquals(200, end(t.bus(), t.run()).getStatus());
+		assertEquals(200, change(t.first(), "active").getStatus(), "once the run has ended it is allowed");
+		assertFalse(stopIds(t.bus()).contains(t.first().toString()));
 	}
 
 	@Test

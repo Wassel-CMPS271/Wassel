@@ -43,7 +43,7 @@ A student has one of three statuses, shown in lower case in `Student.status` and
 
 - **Asking for the status they already have is 200 and changes nothing**, so a retry after a lost answer is harmless.
 - **Pausing or archiving takes the student off their route**, in the same step as the new status: both happen or neither. The route's seat is free at once and the other stops keep their order. Going back to `active` puts them on **no route**: place them again with the best-route insertion or by hand.
-- **A student who is on a bus today stays until the run ends** (409): one with a confirmation on a run in progress, as for taking a stop off a route. A student of a run in progress with no confirmation yet can be paused or archived.
+- **A student who is on a bus today stays until the run ends** (409): one with a confirmation on a run in progress, as for taking a stop off a route. This holds for pausing, archiving, and also for restoring or resuming a student from before these rules who is still a stop, because that change takes the stop off first. A student of a run in progress with no confirmation yet can be paused or archived.
 - **The past is kept.** Runs, confirmations, the attendance history and the audit hold the student's id and are not touched: a paused or archived student's earlier rows still list, with their name, and a finished run still shows them as having left the route.
 - A refused change (409) never takes anyone off a route. Archiving a student who is already `inactive` but is still a stop (data from before these rules) is allowed and takes the stop off.
 - A body that is not one of the three words, or missing, is 400 with `errors.status`.
@@ -97,7 +97,7 @@ A student has one of three statuses, shown in lower case in `Student.status` and
 | An unknown student, or another school's | 404 | `detail` |
 | A status other than `active`, `paused` or `inactive`, or none | 400 | `errors: { status: message }` |
 | `inactive` to `paused` | 409 | `detail: "An archived student can only be restored to active."` |
-| Pausing or archiving a student who is on a bus today | 409 | `detail` naming the child, the bus and the time, as for taking a stop off a route |
+| Pausing or archiving a student who is on a bus today, or restoring or resuming one who is still a stop and on a bus today | 409 | `detail` naming the child, the bus and the time, as for taking a stop off a route |
 | Best route for a student who is not `active` | 409 | `errors: { studentId: message }`, as when adding to a route |
 | Best route for a student already on a route, with no pin, or in a school with no arrival time | 409 | `detail` saying which |
 | `POST` best route when no route can take them, or the route changed meanwhile | 409 | `detail` |

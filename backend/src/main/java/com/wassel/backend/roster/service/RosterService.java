@@ -40,7 +40,8 @@ public class RosterService {
 	public StudentResponse changeStatus(UUID schoolId, UUID studentId, String status) {
 		StudentStatus target = StudentStatus.valueOf(status.toUpperCase(Locale.ROOT));
 		StudentStatus current = studentService.requireChange(schoolId, studentId, target);
-		if (target != StudentStatus.ACTIVE || current != StudentStatus.ACTIVE) {
+		boolean staysActive = target == StudentStatus.ACTIVE && current == StudentStatus.ACTIVE;
+		if (!staysActive) {
 			routeService.releaseFromRoute(schoolId, studentId);
 		}
 		return studentService.changeStatus(schoolId, studentId, target);
