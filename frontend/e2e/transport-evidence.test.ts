@@ -16,6 +16,8 @@ describe("safeValue", () => {
     expect(safeValue(409)).toBe("409");
     expect(safeValue(true)).toBe("true");
     expect(safeValue("PICKED_UP")).toBe("PICKED_UP");
+    expect(safeValue(123456)).toBe("[omitted]"); // a login code compared as a number
+    expect(safeValue(1234567)).toBe("1234567");
     for (const secret of ["Lea Mansour", "parent@auth-e2e.invalid", "123456", "eyJhbGciOiJIUzI1NiJ9.abc", "token=abc"]) expect(safeValue(secret)).toBe("[omitted]");
   });
 });

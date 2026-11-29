@@ -5,8 +5,8 @@ import { api, baseURL, card, childrenOf, cleanup, createRoute, driverByEmail, dr
 import type { Child } from "../src/lib/api/myChildren";
 import type { DriverDay, Run } from "../src/lib/api/runs";
 
-// Offline taps through the real driver UI. The network is interrupted for real (context.setOffline, and an aborted
-// request to our own server); no answer is ever invented, so every status below comes from the Spring API.
+// Offline taps through the real driver UI. The network is interrupted for real (context.setOffline, an aborted
+// request, and a request the server applied whose answer is aborted); no answer is ever invented, so every status below comes from the Spring API.
 const confirmation = "**/api/driver/runs/*/students/*/confirmation";
 
 test("offline replay: taps survive a reload, send once, and a repeated key or a second key changes nothing", async ({ browser }) => {
@@ -51,8 +51,22 @@ test("offline replay: taps survive a reload, send once, and a repeated key or a 
       expect(await added()).toEqual([]);
     });
 
+    await test.step("the server applies the taps but its answers are lost: the phone keeps them and the server still holds one record each", async () => {
+      // The case the key exists for. The request reaches Spring and is applied (route.fetch), then the phone is told
+      // nothing (abort), so it believes the taps are unsent. Aborting alone never reaches the server.
+      await karim.unroute(confirmation);
+      await karim.route(confirmation, async route => { await route.fetch(); await route.abort("internetdisconnected"); });
+      await karim.context().setOffline(true);
+      await karim.context().setOffline(false);
+      // The queue sends each child's taps in order, so Lea's drop-off waits behind her pick-up, whose answer never came.
+      await expect.poll(added, { timeout: 60_000 }).toEqual([`${lea.studentId}:PICKED_UP`, `${jad.studentId}:NOT_PRESENT`].sort());
+      await expect(karim.getByText("Saved on phone")).toHaveCount(2);
+      expect((await savedTaps(karim)).map(i => i.key).sort()).toEqual([...keys].sort());
+    });
+
     await test.step("reconnecting sends each tap once: one record and one inbox entry per status", async () => {
-      // The server answers again and the browser comes back online: the app's own retry sends what is saved, with the same keys.
+      // The server answers again and the browser comes back online: the app's own retry sends what is saved, with the same
+      // keys. After a lost answer the server already has them, so it answers "already applied" and nothing is recorded twice.
       await karim.unroute(confirmation);
       await karim.context().setOffline(true);
       await karim.context().setOffline(false);

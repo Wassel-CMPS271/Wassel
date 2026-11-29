@@ -14,7 +14,9 @@ const API_CALL = /^([A-Z]+) (\S+) (\d{3})$/;
 
 export function normalizePath(path: string): string { return path.split("?")[0].replace(UUID, "{id}"); }
 export function safeValue(value: unknown): string {
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  // A six-digit number is what a login code looks like, so it is never printed (counts and statuses are far shorter).
+  if (typeof value === "number") return /^-?\d{6}$/.test(String(value)) ? "[omitted]" : String(value);
+  if (typeof value === "boolean") return String(value);
   return typeof value === "string" && WORDS.includes(value) ? value : "[omitted]";
 }
 

@@ -3,6 +3,7 @@ import { credentials, signIn } from "./auth-helpers";
 import { api, baseURL, childrenOf, cleanup, createRoute, driverByEmail, logLength, mailSince, morningRun, refused, watchInbox } from "./transport-helpers";
 import type { NotificationPreferences } from "../src/lib/api/notificationPreferences";
 import type { Route } from "../src/lib/api/routes";
+import type { Student } from "../src/lib/api/students";
 
 // The email is read where it really exists: the LoggingMailer line of the isolated backend. The admin summary and
 // metrics are the cross-check, compared as before/after differences because every earlier test emailed this parent too.
@@ -49,8 +50,20 @@ test("notification email: only the documented words reach the parent, a muted ty
     // The contract's privacy rule: nothing about the child or the run beyond the first name, the event and the time.
     // What must not appear is read from the real records (surname, route, driver, plate, addresses), plus any coordinate.
     const route = await api<Route>(head, "get", `/api/head-of-transport/routes/${routeId}`);
-    const secrets = [lea.lastName, route.name, route.driver.firstName, route.driver.lastName, route.vehicle.plateNumber, ...route.stops.map(s => s.address ?? "")].filter(Boolean);
-    expect(secrets.length).toBeGreaterThanOrEqual(5);
+    // The addresses are counted on their own: the other five secrets alone would satisfy a bare length check, so a
+    // route whose stops lost their addresses would make this privacy check pass without checking any address.
+    const addresses = route.stops.map(s => s.address ?? "").filter(Boolean);
+    expect(addresses).toHaveLength(2);
+    // The driver's phone and the guardian's name and phone are read now: `lea` was listed before the route existed, so
+    // its driver was still null, and the guardian is only on the Head's roster.
+    const { lea: leaNow } = await childrenOf(parent);
+    const roster = await api<Student[]>(head, "get", "/api/head-of-transport/students");
+    const guardian = roster.find(s => s.id === lea.studentId);
+    expect(leaNow.driver?.phone).toBeTruthy();
+    expect(guardian?.guardianName).toBeTruthy();
+    expect(guardian?.guardianPhone).toBeTruthy();
+    const secrets = [lea.lastName, jad.lastName, route.name, route.driver.firstName, route.driver.lastName, leaNow.driver?.phone, guardian?.guardianName, guardian?.guardianPhone, route.vehicle.plateNumber, ...addresses].filter((s): s is string => Boolean(s));
+    expect(secrets).toHaveLength(8 + addresses.length + 1);
     const everything = mails.map(m => `${m.subject}\n${m.body}`).join("\n");
     expect(everything).not.toMatch(new RegExp(`${secrets.map(literally).join("|")}|Nadia|Rami|\\bETA\\b|[Ee]stimate|\\d+\\.\\d{3,}`));
 
