@@ -32,7 +32,10 @@ public interface ActiveRunGuard {
 
 	/**
 	 * Why the route cannot be deleted now (one of its runs is in progress today), or empty. Deleting it would leave
-	 * the run in progress with no driver able to end it, and its children "on a bus" for the rest of the day.
+	 * the run in progress with no driver able to end it, and its children "on a bus" for the rest of the day. The
+	 * route's runs for today are read with their row locks held until the caller's transaction ends, so a run being
+	 * started waits for the delete (or the delete for it) and the delete never judges a state about to change. The
+	 * caller must call this before it locks the route row (runs, then route, as a reassignment does).
 	 */
 	Optional<String> blockReasonForRouteDelete(UUID schoolId, UUID routeId, String routeName);
 }

@@ -493,8 +493,10 @@ that's the structure this codebase moved away from.
   through the morning one). Only today's `NOT_STARTED`/`IN_PROGRESS` runs (409 otherwise); the replacement must be `active`
   and on no other route; a `driverId` the route already has is a 200 that records nothing; `fromDriverId` is required and a
   mismatch is a 409 naming the current driver (`RouteDriverChangedException`). **Lock order: a route's run rows (id order,
-  `RunRepository.findLockedBySchoolIdAndRouteIdAndRunDateOrderByIdAsc`), then the route row.** `reassign` is the only path
-  that takes both, in one `TransactionTemplate` (it is not `@Transactional`, and the answer is built after the commit
+  `RunRepository.findLockedBySchoolIdAndRouteIdAndRunDateOrderByIdAsc`), then the route row.** `reassign` and
+  `RouteService.deleteRoute` (SCRUM-284: `blockReasonForRouteDelete` reads today's runs with their locks, then the route
+  row is locked, so a start waits for the delete or the delete for the start) are the only paths that take both.
+  `reassign` does it in one `TransactionTemplate` (it is not `@Transactional`, and the answer is built after the commit
   from `runsDay`); `editRoute` and the capacity paths take vehicle then route and never a run. `RouteService.reassignDriver`
   writes the driver and skips `ActiveRunGuard` (changing the driver mid-run is its point); the unique constraint on the
   route's driver is the backstop (`lostRace`; the write is the one-statement `RouteRepository.updateDriverId`, because a failed

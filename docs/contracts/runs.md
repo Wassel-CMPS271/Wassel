@@ -364,7 +364,7 @@ The same `ProblemDetail` the other modules return, so `request()` in `frontend/s
 | Start a `FINISHED` run, or end a run that has not started | 409 | `detail`, including the run's state |
 | Move a student off their route (add to another route, or remove) while they are on a bus | 409 | `detail`, naming the child, the route and the pickup time. On `POST` and `DELETE` `/head-of-transport/routes/{id}/students` |
 | Change a route's driver or vehicle while one of its runs is in progress | 409 | `detail`, naming the route and the run. On `PUT /head-of-transport/routes/{id}` |
-| Delete a route while one of its runs is in progress today | 409 | `detail`, naming the route and the run (`Route "Hamra morning run" has its morning run in progress. Delete it after it ends.`), nothing deleted. On `DELETE /head-of-transport/routes/{id}`. A run left in progress on an earlier date does not block it |
+| Delete a route while one of its runs is in progress today | 409 | `detail`, naming the route and the run (`Route "Hamra morning run" has its morning run in progress. Delete it after it ends.`), nothing deleted. On `DELETE /head-of-transport/routes/{id}`. A run left in progress on an earlier date does not block it. A run being started at the same moment is not missed: the delete locks the route's runs for today before it checks them, so it waits for the start and then answers 409 |
 | Reassign: run unknown, another school's, or its route was deleted | 404 | `detail: "Run not found"` |
 | Reassign: run not today's, or today is a holiday | 409 | `detail: "Only today's runs can be reassigned."` |
 | Reassign: run `FINISHED` | 409 | `detail` naming the state (`"Run is FINISHED, so it cannot be reassigned"`) |

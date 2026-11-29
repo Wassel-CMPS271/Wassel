@@ -809,6 +809,40 @@ class RunControllerTests {
 		deleteRoute(f.route()).andExpect(status().isNoContent());
 	}
 
+	/**
+	 * The race the reviewer found: a start commits between the delete's check and its commit. The delete now takes the
+	 * route's run locks before it reads any state, so with a start holding the run row it waits, then sees IN_PROGRESS.
+	 */
+	@Test
+	void aDeleteWaitsForARunBeingStartedAndThenRefusesInsteadOfDeletingUnderIt() throws Exception {
+		Fixture f = driverWithRoute(schoolA, "Hamra morning run");
+		driverToday(schoolA, f.userId());
+		UUID morning = runId(f.route(), RunDirection.MORNING);
+
+		MockHttpServletResponse answer = sentWhileRunLocked(morning.toString(), () -> {
+			Run run = runRepository.findLockedBySchoolIdAndId(schoolA, morning).orElseThrow();
+			run.setState(RunState.IN_PROGRESS);
+			runRepository.save(run);
+		}, () -> deleteRoute(f.route()).andReturn().getResponse());
+
+		assertEquals(409, answer.getStatus(), answer.getContentAsString());
+		assertTrue(routeRepository.findById(f.route().getId()).isPresent());
+		assertEquals(RunState.IN_PROGRESS, runRepository.findById(morning).orElseThrow().getState());
+	}
+
+	@Test
+	void aDeleteThatWaitedForARunLockStillDeletesWhenNothingStarted() throws Exception {
+		Fixture f = driverWithRoute(schoolA, "Hamra morning run");
+		driverToday(schoolA, f.userId());
+		UUID morning = runId(f.route(), RunDirection.MORNING);
+
+		MockHttpServletResponse answer = sentWhileRunLocked(morning.toString(), () -> {
+		}, () -> deleteRoute(f.route()).andReturn().getResponse());
+
+		assertEquals(204, answer.getStatus(), answer.getContentAsString());
+		assertTrue(routeRepository.findById(f.route().getId()).isEmpty());
+	}
+
 	private ResultActions deleteRoute(Route route) throws Exception {
 		return mockMvc.perform(delete("/api/head-of-transport/routes/" + route.getId())
 				.with(loggedInAs(Role.HEAD_OF_TRANSPORT, schoolA)));
