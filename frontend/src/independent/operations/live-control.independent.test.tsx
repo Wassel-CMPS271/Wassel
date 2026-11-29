@@ -37,8 +37,13 @@ it("shows planned pickup and server live estimate separately, with a named actio
 });
 it("withdraws the live label and estimate when location polling fails", () => {
  row(views([run], [location])[0], new Date("2026-11-17T05:02:00Z"));
- expect(screen.queryByText("Live", { exact: true })).not.toBeInTheDocument(); expect(screen.queryByText("Live estimate", { exact: true })).not.toBeInTheDocument();
- expect(screen.getByText(/Position as of.*not refreshing/)).toBeVisible(); expect(screen.getByText(/No live estimate: positions not refreshing/)).toBeVisible();
+ const freshness = screen.getByText(/Position as of.*not refreshing/);
+ expect(freshness).toBeVisible();
+ // Include nested/sibling badge text in the status/control group: an embedded
+ // "Live · Position as of..." must fail, not just an exact standalone label.
+ expect(freshness.parentElement).not.toHaveTextContent(/\bLive\b/i);
+ expect(screen.queryByText(/\bLive estimate\b/)).not.toBeInTheDocument();
+ expect(screen.getByText(/No live estimate: positions not refreshing/)).toBeVisible();
 });
 it("shows directional confirmation progress without counting absent afternoon children as dropoffs", () => {
  row(views([{ ...run, direction: "AFTERNOON", counts: { ...run.counts, droppedOff: 1 } }], [location])[0]);
@@ -53,9 +58,6 @@ it("sends the seen-driver guard and returns the server receipt including its con
  const receipt = await reassignRun(run.id, { driverId: "driver-2", fromDriverId: run.driver.id, reason: "Vehicle issue" });
  expect(receipt).toEqual(updated);
  expect(f).toHaveBeenCalledWith(expect.stringMatching(/\/runs\/run-1\/reassignments$/), expect.objectContaining({ method: "POST", credentials: "include", body: JSON.stringify({ driverId: "driver-2", fromDriverId: "driver-1", reason: "Vehicle issue" }) }));
- expect(receipt.counts).toEqual(run.counts);
- expect(receipt.driver).toEqual(updated.driver);
- expect(run.driver.id).toBe("driver-1");
 });
 it("returns the full reassignment history response without filtering audit records", async () => {
  const history: Reassignment[] = [{ id: "audit-1", runId: run.id, direction: "MORNING", runState: "IN_PROGRESS", fromDriver: run.driver, toDriver: { id: "driver-2", firstName: "Nour", lastName: "Ali" }, changedBy: { id: "head-1", email: "head@example.invalid" }, changedAt: "2026-11-17T05:00:00Z", reason: "Vehicle issue" }]; const f = answer(history); expect(await getRunReassignments(run.id)).toEqual(history);

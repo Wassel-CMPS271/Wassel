@@ -43,7 +43,7 @@ it("redirects a signed-out user", async () => {
 });
 it("shows an outage without exposing the shell or signing out", async () => {
   serve(500); show(); await screen.findByRole("alert"); expect(router.replace).not.toHaveBeenCalled();
-  expect(screen.queryByText("Private server diagnostic")).not.toBeInTheDocument();
+  expect(document.body).not.toHaveTextContent(/Private server/i);
   expect(screen.queryByRole("heading", { name: "School administration" })).not.toBeInTheDocument();
 });
 it("gives an authorized Admin the three real destinations and authenticated logout", async () => {

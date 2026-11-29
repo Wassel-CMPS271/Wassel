@@ -71,7 +71,7 @@ it("requires reject confirmation and sends the optional reason", async () => {
 it.each(["network", 500] as const)("keeps a %s decision failure visible and explicitly retryable", async failure => {
   decisionFailure = failure; const approved = show(); await screen.findByText("Lina"); approve();
   expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong. Please try again.");
-  expect(screen.queryByText("Private server decision detail")).not.toBeInTheDocument();
+  expect(document.body).not.toHaveTextContent(/Private server/i);
   expect(screen.getByText("Lina")).toBeVisible(); expect(approved).not.toHaveBeenCalled();
   expect(calls("POST")).toHaveLength(1); approve(); await screen.findByText("Address approved for Lina.");
   expect(calls("POST")).toHaveLength(2); expect(approved).toHaveBeenCalledTimes(1);
@@ -89,7 +89,7 @@ it("preserves another row's typed rejection reason while resolving a stale decis
 it.each([[401, "Your session has expired. Please sign in again."], [403, "You do not have permission to decide this request."]] as const)("explains HTTP %s without refetching or reporting success", async (status, message) => {
   decisionFailure = status; const approved = show(); await screen.findByText("Lina"); approve();
   expect(await screen.findByRole("alert")).toHaveTextContent(message);
-  expect(screen.queryByText("Private server decision detail")).not.toBeInTheDocument();
+  expect(document.body).not.toHaveTextContent(/Private server/i);
   expect(screen.getByText("Lina")).toBeVisible(); expect(approved).not.toHaveBeenCalled();
   expect(calls("GET")).toHaveLength(1); expect(calls("POST")).toHaveLength(1);
 });
