@@ -46,5 +46,15 @@
     "jiraChanged": false,
     "prMerged": false
   },
-  "ciScope": "Merged-head results are determined by PR #151 Checks after push; preceding reviewed-head CI links are explicitly source-labelled in the report."
+  "ciScope": "Merged-head results are determined by PR #151 Checks after push; preceding reviewed-head CI links are explicitly source-labelled in the report.",
+  "concurrentUpdate": {
+    "remoteCommit": "b096a353d9c6fd11951212fd8a88ea99aadcfd71",
+    "author": "hashemawad",
+    "sameDevelopParent": true,
+    "localMergePreserved": "da73e4d65485d9ff4d639945cb18e8a6d65321b9",
+    "applicationTestsAndWorkflowsEqual": true,
+    "retainedRemoteIgnoreFileExactly": true,
+    "allIgnoreRulesAndExceptionsPreserved": true,
+    "forcePushUsed": false
+  }
 }
