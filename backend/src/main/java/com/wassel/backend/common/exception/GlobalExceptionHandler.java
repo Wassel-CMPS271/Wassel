@@ -36,6 +36,7 @@ import com.wassel.backend.schools.exception.CalendarDateConflictException;
 import com.wassel.backend.schools.exception.HolidayAlreadyExistsException;
 import com.wassel.backend.schools.exception.HolidayNotFoundException;
 import com.wassel.backend.schools.exception.InvalidSchoolTimesException;
+import com.wassel.backend.students.exception.InvalidImportException;
 import com.wassel.backend.students.exception.InvalidStopOrderException;
 import com.wassel.backend.students.exception.StudentAlreadyExistsException;
 import com.wassel.backend.students.exception.StudentNotActiveException;
@@ -191,6 +192,14 @@ public class GlobalExceptionHandler {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Vehicle assignment conflict");
 		problem.setProperty("errors", Map.of("vehicleId", ex.getMessage()));
 		return problem;
+	}
+
+	// A whole import that cannot be read as a list of numbered rows (SCRUM-300): the same "Validation failed" body as a
+	// field error, keyed "students".
+	@ExceptionHandler(InvalidImportException.class)
+	public ProblemDetail handleInvalidImport(InvalidImportException ex) {
+		logRejected(ex);
+		return validationProblem("students", ex.getMessage());
 	}
 
 	// Same shape again, keyed by "guardianPhone", for a student that looks like a duplicate of

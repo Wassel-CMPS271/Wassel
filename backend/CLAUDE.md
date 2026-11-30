@@ -262,6 +262,17 @@ that's the structure this codebase moved away from.
   lookup clears any previous (non-manual) pin rather than leaving it pointing at the old address.
   `updateLocation` (the hand-correction endpoint) sets `manualPin = true`. A brand-new student
   never has a manual pin yet, so `addStudent` geocodes unconditionally when given an address.
+  Bulk import (SCRUM-300, `docs/contracts/students-import.md`): `POST /api/head-of-transport/students/import` answers one result per row
+  (200 even when every row is rejected). `StudentService.importStudents` checks the request as a whole first (1 to 500 rows, a row number
+  of 1 or more on each, no repeated row number: `InvalidImportException`, a 400 keyed `students`), then each row on its own: the same
+  `CreateStudentRequest` constraints as single create through an injected `Validator` (one message per field, "is required" wins), then a repeat
+  of an earlier row of the request (named by its row number; letter case compared by the database through `StudentRepository.nameKey` (one query per valid row, keys compared in memory), so
+  it agrees with single create's `...IgnoreCase` query), then the roster. The created rows are saved together in the one transaction, in
+  request order, with no address, route or parent and no geocoding. `dto/CleanText` is the one trim (non-breaking spaces and a leading byte-order
+  mark too) for single create and import. Length limits on `CreateStudentRequest` (names 100, grade 50) make a too-long value a field error
+  instead of a 500 (SCRUM-299), and an empty phone passes the format pattern so a blank one only ever gets "is required". Known limits: the duplicate
+  check is read-then-write with no unique index (two imports at once can create the same student), and wrong-typed values (`"row": "5"`)
+  follow Jackson's defaults, unverified.
 - `routes` — a school's routes (SCRUM-208), which students ride each one (SCRUM-209), their
   hand-set order (SCRUM-210), and each stop's arrival time (SCRUM-212), under
   `/api/head-of-transport/routes`. A vehicle or driver can be on at most one route (checked in
@@ -428,12 +439,12 @@ that's the structure this codebase moved away from.
   read of the runs. `routes/config/TravelTimeWarmer` (not in the `test` profile) calls `RouteService.warmTravelTimes` on its
   own thread at startup so the road-time cache is not empty for the first requests after a restart. The afternoon is that
   list reversed with no times; each run shows its own confirmations. `routes` declares `service/ActiveRunGuard` and
-  `RouteService` calls it before changing a route's driver or vehicle (`editRoute`) and before a student leaves their route
+  `RouteService` calls it before changing a route's driver or vehicle (`editRoute`), before deleting a route (`deleteRoute`, SCRUM-284: `blockReasonForRouteDelete`, because a route deleted mid-run left the run in progress with nobody able to end it) and before a student leaves their route
   (`addStudent` onto another route, `removeStudent`); a block is `ActiveRunConflictException`, a 409 with the guard's text.
   `runs/service/RunActiveRunGuard` implements it (its own class, so `RunService` and `RouteService` do not need each other's
   beans); only today's `IN_PROGRESS` runs block a route change, and a student with any confirmation on one blocks a move
   (`studentOnBus` returns data, `RouteService.requireNotOnABus` writes the 409 text with the name, the route name and the
-  time in the `Clock` zone). Deleting a route and applying generated routes (`placeOnRoutes`) are not guarded. `RunService.driverRun` builds one whole run
+  time in the `Clock` zone). Applying generated routes (`placeOnRoutes`) is not guarded. `RunService.driverRun` builds one whole run
   with stops, which start, end and confirm answer with. `runs` reads other modules through
   `RouteService.findRouteOfDriver` and `listRoutes`, `AbsenceService.absentStudentIds`, `DriverService.findDriverIdForUser`,
   `HolidayService.isHoliday`, `HalfDayService.isHalfDay` and `SchoolSettingsService.getTimes`. A half-day afternoon run has `schoolTime: null` (no half-day dismissal time
@@ -493,8 +504,10 @@ that's the structure this codebase moved away from.
   through the morning one). Only today's `NOT_STARTED`/`IN_PROGRESS` runs (409 otherwise); the replacement must be `active`
   and on no other route; a `driverId` the route already has is a 200 that records nothing; `fromDriverId` is required and a
   mismatch is a 409 naming the current driver (`RouteDriverChangedException`). **Lock order: a route's run rows (id order,
-  `RunRepository.findLockedBySchoolIdAndRouteIdAndRunDateOrderByIdAsc`), then the route row.** `reassign` is the only path
-  that takes both, in one `TransactionTemplate` (it is not `@Transactional`, and the answer is built after the commit
+  `RunRepository.findLockedBySchoolIdAndRouteIdAndRunDateOrderByIdAsc`), then the route row.** `reassign` and
+  `RouteService.deleteRoute` (SCRUM-284: `blockReasonForRouteDelete` reads today's runs with their locks, then the route
+  row is locked, so a start waits for the delete or the delete for the start) are the only paths that take both.
+  `reassign` does it in one `TransactionTemplate` (it is not `@Transactional`, and the answer is built after the commit
   from `runsDay`); `editRoute` and the capacity paths take vehicle then route and never a run. `RouteService.reassignDriver`
   writes the driver and skips `ActiveRunGuard` (changing the driver mid-run is its point); the unique constraint on the
   route's driver is the backstop (`lostRace`; the write is the one-statement `RouteRepository.updateDriverId`, because a failed
@@ -702,7 +715,8 @@ that's the structure this codebase moved away from.
   `docs/contracts/roster.md`. A new module because both touch the students and the routes, and `students` never imports
   `routes`; it stores nothing and nothing depends on it. `RosterService.changeStatus` checks the change first
   (`StudentService.requireChange`: the one refused change is archived to paused, 409), then takes a student who is
-  becoming `PAUSED` or `INACTIVE` off their route (`RouteService.releaseFromRoute`, which refuses, 409, a student on a bus
+  becoming `PAUSED` or `INACTIVE`, or who is going back to `ACTIVE` from another status (SCRUM-302: a legacy student can
+  still be a stop), off their route (`RouteService.releaseFromRoute`, which refuses, 409, a student on a bus
   today exactly as `removeStudent` does) and sets the status, in one transaction, so a refusal never takes anyone off a
   route and a change either happens whole or not at all. The status column's check constraint was widened to
   `PAUSED` in V17; `INACTIVE` kept its name and means archived, so the roster filter, the frontend's `active | inactive` and
