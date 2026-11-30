@@ -79,7 +79,9 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	public ProblemDetail handleValidation(MethodArgumentNotValidException ex) {
-		logRejected(ex);
+		// Field names only: the exception's own message quotes each rejected value, and that is a password or a code.
+		log.warn("Request rejected: MethodArgumentNotValidException: invalid fields {}",
+				ex.getBindingResult().getFieldErrors().stream().map(FieldError::getField).distinct().toList());
 		Map<String, String> errors = new LinkedHashMap<>();
 		for (FieldError error : ex.getBindingResult().getFieldErrors()) {
 			errors.putIfAbsent(error.getField(), error.getDefaultMessage());
@@ -93,14 +95,16 @@ public class GlobalExceptionHandler {
 	// catch-all below would turn a client mistake into a 500.
 	@ExceptionHandler(HttpMessageNotReadableException.class)
 	public ProblemDetail handleUnreadableBody(HttpMessageNotReadableException ex) {
-		logRejected(ex);
+		// The cause's class only: the parser's message quotes the value it could not read.
+		log.warn("Request rejected: HttpMessageNotReadableException: {}", ex.getMostSpecificCause().getClass().getSimpleName());
 		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Malformed request body");
 	}
 
 	// Path and query parameter conversion failures are client errors, not unexpected failures.
 	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
 	public ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
-		logRejected(ex);
+		// The parameter's name only: the exception's message quotes the value that did not convert.
+		log.warn("Request rejected: MethodArgumentTypeMismatchException: parameter {}", ex.getName());
 		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid request parameter");
 	}
 

@@ -46,7 +46,9 @@ public class SecurityConfig {
 						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 						// The host's health check and uptime monitors have no session. Nothing else is open: the only
 						// actuator endpoint exposed over HTTP is health (management.endpoints.web.exposure.include).
+						// HEAD too: some monitors probe with it, and it would otherwise answer 401 (SCRUM-305).
 						.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+						.requestMatchers(HttpMethod.HEAD, "/actuator/health").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/2fa/verify",
 								"/api/auth/2fa/resend", "/api/auth/logout", "/api/auth/forgot-password",
 								"/api/auth/password").permitAll()
@@ -66,8 +68,9 @@ public class SecurityConfig {
 		config.setAllowedOrigins(allowedOrigins);
 		config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 		config.setAllowedHeaders(List.of("Content-Type"));
-		// Without this a browser calling the backend directly (local development) cannot read how long to wait.
-		config.setExposedHeaders(List.of("Retry-After"));
+		// Without this a browser calling the backend directly (local development) cannot read how long to wait, or the
+		// request ID to quote when something fails (SCRUM-305).
+		config.setExposedHeaders(List.of("Retry-After", "X-Request-Id"));
 		config.setAllowCredentials(true);
 
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
