@@ -36,6 +36,31 @@ public interface StudentRepository extends JpaRepository<Student, UUID> {
 
 	long countBySchoolIdAndRouteId(UUID schoolId, UUID routeId);
 
+	/** How many students are on each of these routes (every status, like {@link #countBySchoolIdAndRouteId}). A route with none is missing. */
+	@Query("SELECT s.routeId AS routeId, COUNT(s) AS total FROM Student s "
+			+ "WHERE s.schoolId = :schoolId AND s.routeId IN :routeIds GROUP BY s.routeId")
+	List<RouteCount> countByRoute(@Param("schoolId") UUID schoolId, @Param("routeIds") Collection<UUID> routeIds);
+
+	/** Which students are on these routes, no order, for a caller that only needs the ids per route. */
+	@Query("SELECT s.routeId AS routeId, s.id AS studentId FROM Student s "
+			+ "WHERE s.schoolId = :schoolId AND s.routeId IN :routeIds")
+	List<RouteMember> findMembersOfRoutes(@Param("schoolId") UUID schoolId,
+			@Param("routeIds") Collection<UUID> routeIds);
+
+	interface RouteCount {
+
+		UUID getRouteId();
+
+		long getTotal();
+	}
+
+	interface RouteMember {
+
+		UUID getRouteId();
+
+		UUID getStudentId();
+	}
+
 	long countBySchoolIdAndStatusAndRouteIdIsNotNull(UUID schoolId, StudentStatus status);
 
 	boolean existsBySchoolIdAndIdAndRouteId(UUID schoolId, UUID id, UUID routeId);
