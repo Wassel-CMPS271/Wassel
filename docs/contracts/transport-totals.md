@@ -77,7 +77,7 @@ Each student counts **once a day** in `pickedUp`, `droppedOff`, `notPresent` and
 - **Not a count of different students over a range.** `total` adds days up. Different students over a range is a new figure.
 - **Past rosters are not stored.** A run keeps no list of its students, so there is no "students on routes" for a past day; `studentsOnRoutes` is only the roster now.
 - **A student who is later removed from the route** still counts on the days they were on a run.
-- **No per-route or per-driver breakdown, no admin access.** The admin has no school-scoped reports yet.
+- **No per-route or per-driver breakdown.** The admin reads one day of these figures through [admin-transport-overview.md](admin-transport-overview.md); there is still no admin range or export (SCRUM-277).
 
 ## Changing this contract
 
