@@ -39,3 +39,5 @@ Add one row a day from the CI run on `develop` (Summary page), and the floor in 
 | Date | Backend | Front end | Note |
 |---|---|---|---|
 | 2026-11-22 | 96.72% | 88.58% | Day 1 reading, measured locally on `develop` (`dec60bc`) before the floor was added |
+
+The logging and monitoring demo script for the final presentation is [demo-logging-checklist.md](demo-logging-checklist.md).
