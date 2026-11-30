@@ -1,5 +1,13 @@
 # SCRUM-282 — Independent operations UI tests
 
+## Develop synchronization — 30 November 2026
+
+Majd [formally approved c78837e](https://github.com/Wassel-CMPS271/Wassel/pull/151#pullrequestreview-6104839901) on 29 November. Merged latest fetched develop **d9929f4851be2466535db1bfaff00d5fb6763bab** into the existing branch, preserving both histories. The only conflict was `frontend/.gitignore`: retained the exact union of both sides' rules and exceptions, including Address, Driver, Transport, Inbox, tracking, dual-UI launchers and generated test results. Eleven representative generated/evidence/environment paths remain ignored; source and Yarn exceptions remain unignored.
+
+All seven approved acceptance/reporter files are unchanged (normalized-content/hash comparison with the pre-merge snapshot). **72 passed, 0 failed/skipped**, 7 files, exit 0, **31.33 seconds** on merged source. Full frontend **ESLint passed**, exit 0. No teammate production fix or assertion change was made; accepted production updates come directly from develop. See [sanitized preservation/test evidence](2026-11-30-develop-sync-evidence.json).
+
+The existing full regression, coverage, build, Maven and PostgreSQL/browser gates run on the pushed merge SHA. Read those actual results in [PR #151 Checks](https://github.com/Wassel-CMPS271/Wassel/pull/151/checks); the completed c78837e runs below are preceding-head evidence, not claimed as new merged-head executions. SCRUM-301 remains separate feature-owner work. No PR was merged into develop and no Jira status changed.
+
 ## Current review revision — 29 November 2026
 
 Addresses both remaining requests in [Majd's 28 November review](https://github.com/Wassel-CMPS271/Wassel/pull/151#pullrequestreview-6099819615). Starting head: **5c8565be4c050f98bb29be7fd75ec506f411fb3f**. Inspected develop: **f29b72ec69b4c22389c7a3b9b2d77d06a426f757**. No production code, teammate branch, Jira status or merge decision was changed.
@@ -31,16 +39,16 @@ npm run lint
 
 ### Verified CI evidence
 
-These completed runs explicitly tested the preceding review head **5c8565b**. They replace the obsolete pending-CI statement. Results for the new assertion revision must be read on its actual SHA in [PR #151 Checks](https://github.com/Wassel-CMPS271/Wassel/pull/151/checks); preceding-head results are not represented as new-head passes.
+These completed runs tested the **approved c78837e** review head. They are explicitly preceding-merge evidence. Results for the 30 November develop synchronization must be read on its actual SHA in [PR #151 Checks](https://github.com/Wassel-CMPS271/Wassel/pull/151/checks); previous passes are not relabelled as new-head runs.
 
-| Completed CI evidence on 5c8565b | Actual result and portable evidence |
+| Completed CI evidence on c78837e | Actual result and portable evidence |
 | --- | --- |
-| Shared pull-request CI | [Run 46140518850](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46140518850) **passed**; frontend regression **1,924 passed**, 1 existing expected failure, 5 existing skips; 118 passing files; lint and production build passed; line coverage **92.06% (4,665/5,067)** exceeds unchanged 86.6% floor |
-| Shared push CI | [Run 46140514786](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46140514786) **passed**; frontend **1,892 passed**, 1 existing expected failure, 5 existing skips; 116 passing files; backend Maven **1,984 tests, 0 failures/errors, 5 skips**, BUILD SUCCESS |
-| Real operations browser scenarios | [Run 46140518827](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46140518827) **passed**, **2 scenarios** against PostgreSQL/Flyway: address decisions and offline replay; 7.6 seconds of browser tests |
-| Portable artifacts | [Frontend test results](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46140518850/artifacts/15261433640), [frontend coverage](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46140518850/artifacts/15261667998), [operations acceptance evidence](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46140518827/artifacts/15260958568) |
+| Shared pull-request CI | [Run 46235176943](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46235176943) **passed**; frontend regression **1,924 passed**, 1 existing expected failure, 5 existing skips; 118 passing files; lint and production build passed; line coverage **92.06% (4,665/5,067)** exceeds unchanged 86.6% floor |
+| Shared push CI | [Run 46235172705](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46235172705) **passed**; frontend **1,892 passed**, 1 existing expected failure, 5 existing skips; 116 passing files; backend Maven **1,984 tests, 0 failures/errors, 5 skips**, BUILD SUCCESS |
+| Real operations browser scenarios | [Run 46235176897](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46235176897) **passed**, **2 scenarios** against PostgreSQL/Flyway: address decisions and offline replay; 8.4 seconds of browser tests |
+| Portable artifacts | [Frontend test results](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46235176943/artifacts/15299850820), [frontend coverage](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46235176943/artifacts/15299840897), [operations acceptance evidence](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46235176897/artifacts/15300015465) |
 
-The operations artifact was independently inspected by Majd: only the safe summary and two reports are present. Credentials, raw authentication/mail/backend logs, traces, screenshots and video are excluded. The existing branch-ineligible Parent independent workflow was conditionally skipped; it was not disabled by this revision.
+Majd independently inspected the **5c8565b** operations artifact (run [46140518827](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46140518827)): it held only the safe summary and two reports. That inspection is not claimed for the c78837e or new merged-head artifact. Credentials, raw authentication/mail/backend logs, traces, screenshots and video are excluded. The existing branch-ineligible Parent independent workflow was conditionally skipped; it was not disabled by this revision.
 
 Standalone TypeScript checking previously recorded **13 existing unrelated test-fixture diagnostics**, with baseline and changed-branch output byte-identical and zero introduced diagnostics. This revision does not change those fixtures or claim that standalone check passed. Full regression, Maven, production build and browser execution use the existing CI gates; they were not needlessly repeated locally for these assertion/report edits.
 
@@ -48,7 +56,7 @@ Standalone TypeScript checking previously recorded **13 existing unrelated test-
 
 The not-started rows and pre-start reassignment requirements belong to [SCRUM-301](https://majdhalabi.atlassian.net/browse/SCRUM-301), **To Do**, assigned to Majd. His [recorded scope split](https://github.com/Wassel-CMPS271/Wassel/pull/151#issuecomment-7244864376) explicitly says they do not hold PR #151. Head lateness still requires a product/backend contract decision and is excluded from SCRUM-301. See the [separate feature follow-up](SCRUM-274-feature-blockers.md) for ownership and future acceptance; no speculative API or feature implementation is included here.
 
-Both remaining test/report requests are addressed. PR #151 can receive Majd's re-review when current-head CI passes. His existing changes-requested review remains his to update; this report is not an approval or permission to merge. No missing SCRUM-301 behavior is counted as a passing test.
+Both remaining test/report requests are addressed and Majd formally approved **c78837e**. Merge readiness after this develop synchronization still depends on current-head CI and GitHub's review/merge policy. No missing SCRUM-301 behavior is counted as passing acceptance, and no merge is performed by this task.
 
 ### Preserved history
 

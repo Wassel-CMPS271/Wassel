@@ -3,13 +3,14 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FleetProposal, Proposal, Route, RouteSummary } from "./routes";
+import type { Student } from "./students";
 import fleetProposalFixture from "./__fixtures__/routing/fleet-proposal.json";
 import fleetProposalNothingFixture from "./__fixtures__/routing/fleet-proposal-nothing.json";
 
 const FLEET_PROPOSAL = fleetProposalFixture as FleetProposal;
 const FLEET_PROPOSAL_NOTHING = fleetProposalNothingFixture as FleetProposal;
 
-function student(id: string, firstName: string, pin: boolean, status: "active" | "inactive" = "active") {
+function student(id: string, firstName: string, pin: boolean, status: Student["status"] = "active") {
   return {
     id,
     firstName,
@@ -192,6 +193,22 @@ describe("httpRoutes", () => {
     );
   });
 
+  it("rejects deleting a route with a run in progress as an ApiError 409 carrying the backend's detail", async () => {
+    const { httpRoutes } = await loadRoutes();
+    const { ApiError } = await loadErrors();
+    const detail = 'Route "Hamra morning run" has its morning run in progress. Delete it after it ends.';
+    mockFetchError(409, detail);
+
+    try {
+      await httpRoutes.remove(HAMRA_ID);
+      expect.unreachable("expected remove to throw");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as InstanceType<typeof ApiError>).status).toBe(409);
+      expect((error as InstanceType<typeof ApiError>).message).toBe(detail);
+    }
+  });
+
   it("adds a student with a POST of { studentId } to the route's students", async () => {
     const { httpRoutes } = await loadRoutes();
     mockFetchOnce(200, ROUTE);
@@ -247,12 +264,13 @@ describe("httpRoutes", () => {
     }
   });
 
-  it("excludes inactive students, even when they're on no route", async () => {
+  it("excludes paused and archived students, even when they're on no route", async () => {
     const { httpRoutes } = await loadRoutes();
     const { getStudents } = await import("./students");
     vi.mocked(getStudents).mockResolvedValueOnce([
       student("s-free", "Lara", true),
       student("s-inactive", "Nora", true, "inactive"),
+      student("s-paused", "Tarek", true, "paused"),
     ]);
     mockFetchOnce(200, []); // no routes, so neither student is a stop anywhere
 
