@@ -9,6 +9,7 @@ import {
   updateStudentAddress,
   type Student,
 } from "@/lib/api/students";
+import { sizing } from "@/styles/tokens";
 import StudentsPage from "./page";
 
 vi.mock("@/lib/api/students", async (importOriginal) => ({
@@ -278,6 +279,9 @@ it("offers All, Active, Paused and Archived as the status filters", async () => 
     "Archived",
   ]);
   expect(within(group).getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+  within(group)
+    .getAllByRole("button")
+    .forEach((button) => expect(button).toHaveStyle({ minHeight: sizing.tapTarget }));
 });
 
 it("labels each row Active, Paused or Archived", async () => {
