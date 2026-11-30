@@ -24,7 +24,9 @@ GET /api/head-of-transport/transport-totals?from=      -> 200, from = today   (c
 GET /api/head-of-transport/transport-totals?to=        -> 200, to = from      (contract: 400)
 ```
 
-**Test.** `TransportTotalsCriteriaTests.anEmptyDateIs400LikeAnyOtherMalformedDate`, run with `-Dknown-bug.SCRUM-271-empty-date=true`. The other malformed dates (`2026-02-30`, `2026-13-01`, `11/03/2026`, a date with a time, a word) are all 400 and run in CI.
+**Resolved by contract (SCRUM-276):** `transport-totals.md` says an empty value counts as not given, so the test is now `TransportTotalsCriteriaTests.anEmptyDateCountsAsNotGiven` and runs in CI, with no switch.
+
+**Test (before).** `TransportTotalsCriteriaTests.anEmptyDateIs400LikeAnyOtherMalformedDate`, run with `-Dknown-bug.SCRUM-271-empty-date=true`. The other malformed dates (`2026-02-30`, `2026-13-01`, `11/03/2026`, a date with a time, a word) are all 400 and run in CI.
 
 **Why (read after the test failed).** Both parameters are `@RequestParam(required = false) @DateTimeFormat(iso = DATE) LocalDate`; Spring converts an empty string to `null` for that type, and `null` means "default".
 
