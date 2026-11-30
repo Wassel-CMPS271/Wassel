@@ -1,5 +1,12 @@
 # SCRUM-295 — independent Sprint 5 verification
 
+## 30 November 2026 — exact 3d6a6e8 frontend failure diagnosed
+
+The latest **3d6a6e8** push failure is the students-page **route-retry focus assertion at line 479**, not the separate drag test from dc9bfbc. Reproduced the original failure locally. Push and PR jobs use the same complete Git tree; PR #183's entire frontend also matches latest develop. An observer retained/rethrew the original failures and then saw the required focus arrive later, confirming a pre-existing asynchronous test race.
+
+The proposed one-line `await waitFor(...toHaveFocus())` passed repeated-case and full-page validation (**54 passed, 1 existing skip**) using a temporary in-memory test transform. Original production/test files remain unchanged. **Majd owns the test-only fix**; no fix, skip or weakened assertion was committed here. See the [exact investigation and next action](2026-11-30-frontend-focus-investigation.md) and [sanitized evidence](evidence/2026-11-30-frontend-focus-investigation.json). **PR #183 remains Draft**; metrics remain verified 17/17 and other acceptance dependencies are preserved below.
+
+
 ## 30 November 2026 — develop integrated; metrics regression now passes
 
 Confirmed the real Git worktree and correct existing branch. Merged accepted develop **adab091** into **dc9bfbc**, preserving history and all 36 verifier/test/workflow files unchanged. The owner fix **07fbf15** is now present. The actual PostgreSQL/Flyway current-source job passes **17/17** (8 request/counter + 4 security + 5 delivery), **0 failures/errors/skips**. The old prefix failure is **resolved**, and **PR #193 is merged / SCRUM-291 Done**. Earlier contrary statuses below are dated history, superseded by this result.

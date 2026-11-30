@@ -1,0 +1,135 @@
+{
+  "date": "2026-11-30",
+  "branch": "test/SCRUM-295-independent-s5-checks",
+  "reviewedHead": "3d6a6e8bbf844d60398a1dcf70d1c163951c5d19",
+  "develop": "adab091ba6785ee89e838721f2eea1718a08d1ef",
+  "ci": {
+    "push": {
+      "runId": 46439424953,
+      "jobId": 141920135689,
+      "conclusion": "failure",
+      "passed": 2139,
+      "failed": 1,
+      "expectedFailure": 1,
+      "skipped": 5,
+      "total": 2146,
+      "filesPassed": 128,
+      "filesFailed": 1
+    },
+    "pullRequest": {
+      "runId": 46439436524,
+      "jobId": 141920371431,
+      "conclusion": "success",
+      "passed": 2140,
+      "failed": 0,
+      "expectedFailure": 1,
+      "skipped": 5,
+      "total": 2146,
+      "filesPassed": 129,
+      "checkoutCommit": "d7e648cd1f69a028aafa78ca603c50072c549b81",
+      "tree": "e862898fcb5bb6e1936f219e66459018054a62da"
+    },
+    "sharedTree": "e862898fcb5bb6e1936f219e66459018054a62da",
+    "sharedFrontendTree": "67638b13d901747d9f404fc4e414e94b91bd0ece"
+  },
+  "failure": {
+    "path": "frontend/src/app/(head-of-transport)/head-of-transport/students/page.test.tsx",
+    "line": 479,
+    "title": "keeps the roster working, announces the failure and offers a retry when routes fail",
+    "expectation": "Route select has focus",
+    "actual": "BODY has focus",
+    "testBlob": "c67667e7dbbff1cf15d661f4c7d1e2508b3ce1d1",
+    "notTheEarlierFailure": "dc9bfbc push failed the separate routing drag/cancel test at routes/[routeId]/page.test.tsx:311; that evidence is retained and is not this 3d6a6e8 failure."
+  },
+  "owner": {
+    "name": "Majd Al Halabi",
+    "github": "majd-alhalabi",
+    "proof": "git blame attributes both the focus effect and immediate assertion to ce03dee9 on 2026-10-19; Jira SCRUM-287 assigns the Head frontend work to Majd."
+  },
+  "classification": "Pre-existing asynchronous-focus test race shared with current develop; no SCRUM-295 frontend production or test changes.",
+  "proposal": {
+    "before": "  expect(screen.getByLabelText(\"Route\")).toHaveFocus();",
+    "after": "  await waitFor(() => expect(screen.getByLabelText(\"Route\")).toHaveFocus());",
+    "productionChangeRequired": false,
+    "appliedToRepository": false,
+    "assertionConditionUnchanged": true,
+    "timeLimitIncreased": false,
+    "arbitrarySleepAdded": false,
+    "retriesAdded": false
+  },
+  "safety": {
+    "productionCodeChanged": false,
+    "originalTestsChanged": false,
+    "sourceSkipsAdded": false,
+    "loadTestsRepeated": false,
+    "jiraChanged": false,
+    "prMerged": false,
+    "forcePush": false,
+    "keepDraft": true
+  },
+  "local": {
+    "originalPrTest": {
+      "passedCases": 0,
+      "failedCases": 1,
+      "filteredOrSkippedCases": 54,
+      "repeatsArgument": 24,
+      "retryEnabled": false
+    },
+    "unchangedDevelopControl": {
+      "passedCases": 1,
+      "failedCases": 0,
+      "filteredOrSkippedCases": 54,
+      "repeatsArgument": 24,
+      "retryEnabled": false
+    },
+    "diagnostic": {
+      "passedCases": 0,
+      "failedCases": 1,
+      "filteredOrSkippedCases": 54,
+      "repeatsArgument": 24,
+      "retryEnabled": false
+    },
+    "candidateRepeated": {
+      "passedCases": 1,
+      "failedCases": 0,
+      "filteredOrSkippedCases": 54,
+      "repeatsArgument": 24,
+      "retryEnabled": false
+    },
+    "candidateWholePage": {
+      "passedCases": 54,
+      "failedCases": 0,
+      "filteredOrSkippedCases": 1,
+      "repeatsArgument": 0,
+      "retryEnabled": false
+    },
+    "scope": "Selected-case commands filter unrelated tests at execution time; no skip declarations or assertions in the original source were changed. The candidate and observer used temporary in-memory test-only transforms outside Git; production modules were never transformed.",
+    "baselineGitWorktree": "C:\\Users\\User\\Desktop\\Wassel\\tmp\\SCRUM-295-frontend-failure-20261130\\develop"
+  },
+  "focusObservations": {
+    "records": [
+      {
+        "focusAtFailure": "BODY",
+        "eventuallyFocused": true,
+        "elapsedMs": 91.73679999999877
+      },
+      {
+        "focusAtFailure": "BODY",
+        "eventuallyFocused": true,
+        "elapsedMs": 66.89090000000215
+      }
+    ],
+    "meaning": "Elapsed time until the unchanged focus condition was observed after an original failure; includes waitFor polling, not an exact focus-event timestamp. Original failures were rethrown, never converted to passes."
+  },
+  "sourceProof": {
+    "frontend/src/app/(head-of-transport)/head-of-transport/students/page.test.tsx": {
+      "sha256": "7414bc9f824252181fc3f28c21d94e44c843d57d6783993aa12120c4c29cf855",
+      "equalsDevelop": true
+    },
+    "frontend/src/app/(head-of-transport)/head-of-transport/students/StudentFilters.tsx": {
+      "sha256": "26d6fdb5a7fbcec1b9191116198152eef16d0238e6119e531f4b7e8cf1ff423b",
+      "equalsDevelop": true
+    }
+  },
+  "conclusion": "Confirmed existing timing-sensitive test defect: enabled state is observed before the later focus effect. Same functional expectation passes when awaited. No persistent focus-loss regression demonstrated and no SCRUM-295 frontend change exists."
+}
