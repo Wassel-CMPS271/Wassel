@@ -1,0 +1,87 @@
+{
+  "date": "2026-11-30",
+  "branch": "test/SCRUM-282-operations-ui-tests",
+  "approvedParent": "c78837ee78d01105b70b82eeb9831817f4ccd475",
+  "developParent": "d9929f4851be2466535db1bfaff00d5fb6763bab",
+  "formalApproval": {
+    "author": "majd-alhalabi",
+    "commit": "c78837ee78d01105b70b82eeb9831817f4ccd475",
+    "url": "https://github.com/Wassel-CMPS271/Wassel/pull/151#pullrequestreview-6104839901"
+  },
+  "conflicts": [
+    "frontend/.gitignore"
+  ],
+  "resolution": "Exact union of both sets of rules and exceptions; no broader ignore pattern added.",
+  "ignoreChecks": {
+    "representativeIgnoredPaths": 11,
+    "preservedUnignoredSourceAndYarnExceptions": 3,
+    "passed": true
+  },
+  "acceptance": {
+    "passed": 72,
+    "failed": 0,
+    "skipped": 0,
+    "files": 7,
+    "durationSeconds": 31.33,
+    "exitCode": 0
+  },
+  "frontendEslint": {
+    "exitCode": 0,
+    "result": "passed"
+  },
+  "testSourceSha256": {
+    "frontend/e2e/safe-summary-reporter.test.ts": "47183d246dda110c1342224f5214753a84faab5ab3f03f53c13ac58dd46482f0",
+    "frontend/src/app/(admin)/admin/operations-auth.independent.test.tsx": "f489c2a7bb744615774f998b89d515122a9050b3f4e26e566ea3c9a72a2a94bb",
+    "frontend/src/independent/operations/address-client.independent.test.ts": "d1906cb873a2a07acb7da01ad56d48d0e42f125b577a700980ee1069094022a8",
+    "frontend/src/independent/operations/gps-permission.independent.test.tsx": "133257ef6aee0d53eb7e43fbe047dc1debec4b5c3498393e54b98e6489691924",
+    "frontend/src/independent/operations/gps-queue.independent.test.ts": "bcbf67549b182e8667f8ccd12eedb288786c04a115909f5c6255253258f3678d",
+    "frontend/src/independent/operations/live-control.independent.test.tsx": "5f4a57063bda9fed9d4e1d925c8b964993a17d6c00bcc647b3ebd316cbd06ba9",
+    "frontend/src/independent/operations/roster.independent.test.tsx": "f56684ab0bd5d62285a1493be9d18f3f4ddd0d64462c9775d7cb66a3dfacdd07"
+  },
+  "preservation": {
+    "allSevenApprovedTestFilesUnchanged": true,
+    "productionSourceEqualsMergedDevelop": true,
+    "teammateBranchChanged": false,
+    "testWeakened": false,
+    "jiraChanged": false,
+    "prMerged": false
+  },
+  "ciScope": "Merged-head results are determined by PR #151 Checks after push; preceding reviewed-head CI links are explicitly source-labelled in the report.",
+  "concurrentUpdate": {
+    "remoteCommit": "b096a353d9c6fd11951212fd8a88ea99aadcfd71",
+    "author": "hashemawad",
+    "sameDevelopParent": true,
+    "localMergePreserved": "da73e4d65485d9ff4d639945cb18e8a6d65321b9",
+    "applicationTestsAndWorkflowsEqual": true,
+    "retainedRemoteIgnoreFileExactly": true,
+    "allIgnoreRulesAndExceptionsPreserved": true,
+    "forcePushUsed": false
+  },
+  "postMergeBrowserCompatibility": {
+    "source": "4d1c0fa30dde510d016f01783eb2ca0606fbeb07",
+    "runId": 46416723779,
+    "jobId": 141841193594,
+    "totalScenarios": 2,
+    "passed": 1,
+    "failed": 1,
+    "cause": "Replay scenario reached route cleanup with an IN_PROGRESS run. Accepted active-run deletion guard correctly returned 409 instead of the old assumed 204.",
+    "ownedFix": "Preserve Hashem concurrent 975fcd4 exactly: track the started run path, require real driver end endpoint HTTP 200, then retain required route DELETE 204. All original published scenario assertions remain.",
+    "originalReplayAssertionsPreserved": true,
+    "productionChanged": false,
+    "focusedEslintExit": 0,
+    "playwrightDiscovery": {
+      "scenarios": 2,
+      "exitCode": 0,
+      "isBrowserExecution": false
+    },
+    "runtimeVerification": "New actual-head PostgreSQL CI required; no pass inferred from discovery.",
+    "concurrentCleanup": {
+      "remoteCommit": "975fcd49f95c7885b4ac0c4d5cc5c509e0e5681a",
+      "localCommitPreserved": "66a6b1d51dae8d262c1d97bc9d6736318042b70e",
+      "remoteFileRetainedExactly": true,
+      "duplicateLocalStrategySuperseded": true,
+      "allOriginalPublishedReplayAssertionsPreserved": true,
+      "forcePushUsed": false
+    }
+  }
+}

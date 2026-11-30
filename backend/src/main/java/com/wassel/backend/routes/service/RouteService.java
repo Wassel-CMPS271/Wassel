@@ -272,7 +272,15 @@ public class RouteService {
 
 	@Transactional
 	public void deleteRoute(UUID schoolId, UUID routeId) {
-		Route route = findOwned(schoolId, routeId);
+		// The route's runs are locked before the route, the order a reassignment takes them in (runs, then route), so
+		// the two never wait on each other in a circle. A run being started waits for this, or this for it: the guard
+		// below judges the state the start leaves, never one it is about to change.
+		Route seen = findOwned(schoolId, routeId);
+		// A run in progress would be left with no driver able to end it, and its children on a bus until tomorrow.
+		activeRunGuard.blockReasonForRouteDelete(schoolId, routeId, seen.getName()).ifPresent(reason -> {
+			throw new ActiveRunConflictException(reason);
+		});
+		Route route = findLockedOwned(schoolId, routeId);
 		studentService.clearRoute(schoolId, routeId);
 		proposalRepository.deleteForRoute(schoolId, routeId);
 		versionRepository.deleteForRoute(schoolId, routeId);

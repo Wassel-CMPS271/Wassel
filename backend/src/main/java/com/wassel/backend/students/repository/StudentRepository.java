@@ -24,6 +24,16 @@ public interface StudentRepository extends JpaRepository<Student, UUID> {
 	boolean existsBySchoolIdAndFirstNameIgnoreCaseAndLastNameIgnoreCaseAndGuardianPhone(
 			UUID schoolId, String firstName, String lastName, String guardianPhone);
 
+	/**
+	 * A key that is equal for two names exactly when {@code existsBy...IgnoreCase} above calls them the same, asked of the
+	 * database itself ({@code upper(...)}), so an import never disagrees with single create about characters such as
+	 * {@code ß} or Turkish {@code İ}. One short query per name, so the import compares keys in memory instead of asking
+	 * about every pair. The length prefix keeps ("ab", "c") apart from ("a", "bc").
+	 */
+	@Query(value = "SELECT char_length(upper(CAST(:first AS text))) || ':' || upper(CAST(:first AS text)) "
+			+ "|| upper(CAST(:last AS text))", nativeQuery = true)
+	String nameKey(@Param("first") String first, @Param("last") String last);
+
 	long countBySchoolIdAndRouteId(UUID schoolId, UUID routeId);
 
 	long countBySchoolIdAndStatusAndRouteIdIsNotNull(UUID schoolId, StudentStatus status);
