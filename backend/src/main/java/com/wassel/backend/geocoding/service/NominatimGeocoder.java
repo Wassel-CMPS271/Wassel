@@ -88,7 +88,8 @@ public class NominatimGeocoder implements Geocoder {
 			NominatimResult first = results.get(0);
 			return Optional.of(new GeocodeResult(new BigDecimal(first.lat()), new BigDecimal(first.lon())));
 		} catch (RestClientException | NumberFormatException e) {
-			log.warn("Geocoding failed for an address: {}", e.getMessage());
+			// The class only: the message of a failed call can quote the address that was looked up.
+			log.warn("Geocoding failed for an address: {}", e.getClass().getSimpleName());
 			return null;
 		}
 	}
