@@ -7,7 +7,7 @@ test("real offline confirmations survive reconnect/reload and replay idempotentl
  const baseURL = process.env.E2E_BASE_URL || "http://127.0.0.1:4180";
  const head = await browser.newPage({ baseURL }); const driver = await browser.newPage({ baseURL, viewport: { width: 360, height: 800 } }); const parent = await browser.newPage({ baseURL });
  await driver.clock.install({ time: new Date("2026-11-02T08:00:00Z") });
- const routes = "/api/head-of-transport/routes"; let routeId: string | undefined;
+ const routes = "/api/head-of-transport/routes"; let routeId: string | undefined; let runId: string | undefined;
  try {
   await signIn(head, "HEAD_OF_TRANSPORT"); await signIn(parent, "PARENT");
   const children = await json<{ studentId: string }[]>(await parent.request.get("/api/parent/children")); expect(children).toHaveLength(2);
@@ -16,7 +16,7 @@ test("real offline confirmations survive reconnect/reload and replay idempotentl
   routeId = (await json<{ id: string }>(await head.request.post(routes, { data: { name: "Independent offline replay", driverId: account.id, vehicleId: account.assignedVehicleId } }), 201)).id;
   for (const child of children) await json(await head.request.post(`${routes}/${routeId}/students`, { data: { studentId: child.studentId } }));
   const initial = driver.waitForResponse(response => new URL(response.url()).pathname === "/api/driver/runs/today" && response.request().method() === "GET"); await signIn(driver, "DRIVER");
-  const day = await json<DriverDay>(await initial); const run = day.runs.find(item => item.route.id === routeId && item.direction === "MORNING")!; expect(run).toBeTruthy(); expect(run.stops).toHaveLength(2);
+  const day = await json<DriverDay>(await initial); const run = day.runs.find(item => item.route.id === routeId && item.direction === "MORNING")!; expect(run).toBeTruthy(); expect(run.stops).toHaveLength(2); runId = run.id;
   const started = driver.waitForResponse(response => new URL(response.url()).pathname === `/api/driver/runs/${run.id}/start` && response.request().method() === "POST"); await driver.getByRole("button", { name: "Start run", exact: true }).click(); expect((await json<Run>(await started)).state).toBe("IN_PROGRESS");
   const confirmations = run.stops.map(stop => `/api/driver/runs/${run.id}/students/${stop.studentId}/confirmation`);
   const attempted: { path: string; status: string; clientRequestId: string }[] = [];
@@ -67,6 +67,24 @@ test("real offline confirmations survive reconnect/reload and replay idempotentl
   expect(after.counts).toMatchObject({ students: 2, pickedUp: 1, notPresent: 1 });
   await expect(absentRow.getByText("Done · Not present", { exact: true })).toBeVisible();
   const size = await driver.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: innerWidth })); expect(size.width).toBeLessThanOrEqual(size.viewport);
+ } finally {
+  await driver.context().setOffline(false);
+  try {
+   if (routeId) {
+    if (runId) {
+     const current = (await json<DriverDay>(await driver.request.get("/api/driver/runs/today"))).runs.find(item => item.id === runId);
+     expect(current).toBeTruthy();
+     // The accepted active-run guard refuses route deletion (409) until the
+     // driver ends the run. Use the real lifecycle API; retain the 204 cleanup gate.
+     if (current?.state === "IN_PROGRESS") {
+      const finished = await json<Run>(await driver.request.post(`/api/driver/runs/${runId}/end`));
+      expect(finished.state).toBe("FINISHED");
+     }
+    }
+    const deleted = await head.request.delete(`${routes}/${routeId}`);
+    expect(deleted.status(), await deleted.text()).toBe(204);
+   }
+  } finally { await Promise.all([head.close(), driver.close(), parent.close()]); }
+ }
   console.log("PASS actual offline taps are durably retained through network failures, two durable confirmations survive reconnect plus online reload, real replay uses stable keys, idempotent duplicate receipt produces one inbox event each, real password/2FA and 360px. No business response mocked. Offline cold app loading and physical devices are not certified.");
- } finally { await driver.context().setOffline(false); if (routeId) expect((await head.request.delete(`${routes}/${routeId}`)).status()).toBe(204); await Promise.all([head.close(), driver.close(), parent.close()]); }
 });

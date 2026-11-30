@@ -8,6 +8,14 @@ All seven approved acceptance/reporter files are unchanged (normalized-content/h
 
 A concurrent remote update by Hashem (**b096a35**) had already merged the same develop parent while this verification was running. Integrated that commit without rewriting either history; its application code, tests and workflows match the locally tested merge. Retained his exact ignore-file layout (the only difference was block order), along with local merge **da73e4d** and the report updates. All ignore-rule checks still pass. No additional functional rerun is needed for identical tested source.
 
+### Post-merge browser cleanup correction
+
+The actual [operations CI on 4d1c0fa](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46416723779/job/141841193594) ran both scenarios: **address passed; replay failed only at route cleanup**, expected DELETE 204 but received 409. The newly accepted active-run deletion guard deliberately refuses deleting a route while its run is in progress. All replay/receipt/count/Inbox/mobile assertions ran before this failure; no success is claimed for that failed scenario.
+
+Corrected only this PR's `operations-replay.e2e.ts` cleanup: track its actual run, read current state, end an in-progress run through the real driver endpoint and require `FINISHED`, then still require route deletion **204**. Browser pages close even if cleanup fails; the PASS diagnostic is emitted only after cleanup succeeds. All original replay/privacy/authentication/persistence/idempotency assertions and the failure gate remain. No production guard was changed or bypassed.
+
+Focused ESLint passed and Playwright compiled/collected both scenarios (**2 collected, exit 0**); discovery is not a new browser pass. Fresh PostgreSQL/Flyway execution on the new pushed SHA is required in the Checks tab below. The 72-case local acceptance result remains valid: those seven files and their imported application modules are unchanged by this E2E-only correction.
+
 The existing full regression, coverage, build, Maven and PostgreSQL/browser gates run on the pushed merge SHA. Read those actual results in [PR #151 Checks](https://github.com/Wassel-CMPS271/Wassel/pull/151/checks); the completed c78837e runs below are preceding-head evidence, not claimed as new merged-head executions. SCRUM-301 remains separate feature-owner work. No PR was merged into develop and no Jira status changed.
 
 ## Current review revision — 29 November 2026

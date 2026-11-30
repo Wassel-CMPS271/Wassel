@@ -56,5 +56,24 @@
     "retainedRemoteIgnoreFileExactly": true,
     "allIgnoreRulesAndExceptionsPreserved": true,
     "forcePushUsed": false
+  },
+  "postMergeBrowserCompatibility": {
+    "source": "4d1c0fa30dde510d016f01783eb2ca0606fbeb07",
+    "runId": 46416723779,
+    "jobId": 141841193594,
+    "totalScenarios": 2,
+    "passed": 1,
+    "failed": 1,
+    "cause": "Replay scenario reached route cleanup with an IN_PROGRESS run. Accepted active-run deletion guard correctly returned 409 instead of the old assumed 204.",
+    "ownedFix": "Track the created run; in finally read its real state, end IN_PROGRESS through the driver API and assert FINISHED, then retain required DELETE 204. Always close browser pages. Print PASS only after successful cleanup.",
+    "originalReplayAssertionsPreserved": true,
+    "productionChanged": false,
+    "focusedEslintExit": 0,
+    "playwrightDiscovery": {
+      "scenarios": 2,
+      "exitCode": 0,
+      "isBrowserExecution": false
+    },
+    "runtimeVerification": "New actual-head PostgreSQL CI required; no pass inferred from discovery."
   }
 }
