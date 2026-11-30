@@ -65,7 +65,7 @@
     "passed": 1,
     "failed": 1,
     "cause": "Replay scenario reached route cleanup with an IN_PROGRESS run. Accepted active-run deletion guard correctly returned 409 instead of the old assumed 204.",
-    "ownedFix": "Track the created run; in finally read its real state, end IN_PROGRESS through the driver API and assert FINISHED, then retain required DELETE 204. Always close browser pages. Print PASS only after successful cleanup.",
+    "ownedFix": "Preserve Hashem concurrent 975fcd4 exactly: track the started run path, require real driver end endpoint HTTP 200, then retain required route DELETE 204. All original published scenario assertions remain.",
     "originalReplayAssertionsPreserved": true,
     "productionChanged": false,
     "focusedEslintExit": 0,
@@ -74,6 +74,14 @@
       "exitCode": 0,
       "isBrowserExecution": false
     },
-    "runtimeVerification": "New actual-head PostgreSQL CI required; no pass inferred from discovery."
+    "runtimeVerification": "New actual-head PostgreSQL CI required; no pass inferred from discovery.",
+    "concurrentCleanup": {
+      "remoteCommit": "975fcd49f95c7885b4ac0c4d5cc5c509e0e5681a",
+      "localCommitPreserved": "66a6b1d51dae8d262c1d97bc9d6736318042b70e",
+      "remoteFileRetainedExactly": true,
+      "duplicateLocalStrategySuperseded": true,
+      "allOriginalPublishedReplayAssertionsPreserved": true,
+      "forcePushUsed": false
+    }
   }
 }
