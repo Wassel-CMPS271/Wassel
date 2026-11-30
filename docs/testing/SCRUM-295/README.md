@@ -1,5 +1,14 @@
 # SCRUM-295 — independent Sprint 5 verification
 
+## 30 November 2026 — develop integrated; metrics regression now passes
+
+Confirmed the real Git worktree and correct existing branch. Merged accepted develop **adab091** into **dc9bfbc**, preserving history and all 36 verifier/test/workflow files unchanged. The owner fix **07fbf15** is now present. The actual PostgreSQL/Flyway current-source job passes **17/17** (8 request/counter + 4 security + 5 delivery), **0 failures/errors/skips**. The old prefix failure is **resolved**, and **PR #193 is merged / SCRUM-291 Done**. Earlier contrary statuses below are dated history, superseded by this result.
+
+Verifier controls pass **93/93**. Digest-verified native coverage is **96.824987% backend** and **92.618463% frontend**; both configured floors pass. Full PR CI passes, but the push suite and an isolated local check expose an unchanged existing routing keyboard test failure; it is preserved for Majd. No assertion or production code was edited.
+
+See the [current integrated report](2026-11-30-integrated-verification.md) and [sanitized evidence](evidence/2026-11-30-integrated-verification.json) for actual execution links and precise remaining monitoring, coverage-policy, legacy health-check and load actions. No disruptive load was run. **PR #183 remains Draft**; no Jira transition or PR merge was performed.
+
+
 ## 29 November 2026 — monitoring and metrics evidence recheck
 
 Rechecked latest develop **f29b72e**, PR #193 and existing #183 head **c340397**. Monitoring PR #193 remains open/unmerged at the same README-only source, with green executed CI and no formal review. Five fresh public GETs returned 200 around **09:55 Asia/Beirut**; both monitors are up but there are still **0 incidents**, hidden target/cadence settings and no delivered alert receipts or disposable monitored target. SCRUM-291 has no new evidence attachments/comments.
