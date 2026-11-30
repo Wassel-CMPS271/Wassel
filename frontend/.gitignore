@@ -1,3 +1,6 @@
+# Generated content-addressed local address review launcher
+/e2e/.operations-address-run-*.mjs
+
 # Generated content-addressed local Driver review launcher
 /e2e/.driver-integrated-review-run-*.mjs
 
@@ -57,6 +60,9 @@ next-env.d.ts
 
 # Isolated dual-UI review launchers
 /e2e/.parent-driver-review-run-*.mjs
+
+# Generated frontend test evidence (uploaded by CI, not source)
+/test-results/
 
 # Generated isolated transport E2E launcher
 /e2e/.transport-review-run-*.mjs

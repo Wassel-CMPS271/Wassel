@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-29",
+  "baseCommit": "5c8565be4c050f98bb29be7fd75ec506f411fb3f",
+  "scope": "Real current-source tests plus deliberately injected DOM regressions in disposable test copies; no production modules changed.",
+  "normal": {
+    "total": 72,
+    "passed": 72,
+    "failed": 0,
+    "skipped": 0,
+    "exitCode": 0
+  },
+  "negativeControl": {
+    "total": 33,
+    "passed": 31,
+    "failedAsIntended": 2,
+    "skipped": 0,
+    "exitCode": 1,
+    "failedCases": [
+      "withdraws the live label and estimate when location polling fails",
+      "keeps a 500 decision failure visible and explicitly retryable"
+    ],
+    "injections": [
+      "Append Private server decision detail to the HTTP 500 alert",
+      "Prepend Live to the stale Position as of status"
+    ],
+    "interpretation": "Both intentionally injected regressions were detected; these are not production test failures."
+  },
+  "testSourceSha256": {
+    "frontend/src/independent/operations/roster.independent.test.tsx": "f56684ab0bd5d62285a1493be9d18f3f4ddd0d64462c9775d7cb66a3dfacdd07",
+    "frontend/src/independent/operations/live-control.independent.test.tsx": "5f4a57063bda9fed9d4e1d925c8b964993a17d6c00bcc647b3ebd316cbd06ba9",
+    "frontend/src/app/(admin)/admin/operations-auth.independent.test.tsx": "f489c2a7bb744615774f998b89d515122a9050b3f4e26e566ea3c9a72a2a94bb"
+  }
+}
