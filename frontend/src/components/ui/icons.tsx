@@ -189,3 +189,12 @@ export function MailIcon(props: IconProps) {
     </Icon>
   );
 }
+
+// A pulse line: the admin's Platform health (SCRUM-306).
+export function PulseIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 12h4l2-6 4 12 2-6h6" />
+    </Icon>
+  );
+}

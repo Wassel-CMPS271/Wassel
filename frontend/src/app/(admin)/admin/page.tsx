@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/Card";
-import { CalendarIcon, ClockIcon, MailIcon, RouteIcon } from "@/components/ui/icons";
+import { CalendarIcon, ClockIcon, MailIcon, PulseIcon, RouteIcon } from "@/components/ui/icons";
 import { colors, darkTheme, radius, spacing } from "@/styles/tokens";
 
 interface Feature {
@@ -44,6 +44,14 @@ const FEATURES: Feature[] = [
     href: "/admin/head-of-transport",
     cta: "Invite head of transportation",
     Icon: MailIcon,
+  },
+  {
+    title: "Platform health",
+    description:
+      "See whether the platform is healthy: requests, response time, server errors, sign-in problems and email delivery since the last restart.",
+    href: "/admin/health",
+    cta: "Open platform health",
+    Icon: PulseIcon,
   },
 ];
 

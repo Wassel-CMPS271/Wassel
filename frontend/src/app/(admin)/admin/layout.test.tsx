@@ -1,10 +1,12 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import AdminLayout from "./layout";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }), usePathname: () => "/admin/transport" }));
+let pathname = "/admin/transport";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }), usePathname: () => pathname }));
 
 afterEach(() => {
+  pathname = "/admin/transport";
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -40,4 +42,16 @@ it("makes every admin navigation link at least the 44px tap size", async () => {
   for (const link of Array.from(nav.querySelectorAll("a"))) {
     expect(link).toHaveStyle({ minHeight: "44px" });
   }
+});
+
+it("lists Platform health in the navigation, and marks it current on its own path only", async () => {
+  signedInAsAdmin();
+  pathname = "/admin/health";
+  render(<AdminLayout>x</AdminLayout>);
+
+  const nav = await screen.findByRole("navigation", { name: "Admin navigation" });
+  const health = within(nav).getByRole("link", { name: "Platform health" });
+  expect(health).toHaveAttribute("href", "/admin/health");
+  expect(health).toHaveAttribute("aria-current", "page");
+  expect(within(nav).getByRole("link", { name: "Transport" })).not.toHaveAttribute("aria-current");
 });

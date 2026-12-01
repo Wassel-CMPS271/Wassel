@@ -2,7 +2,7 @@
 
 One read-only endpoint that answers "is the platform healthy?" before users report a problem. Build against this page.
 
-Owner: Moustafa (SCRUM-290). Consumer: the admin (an admin page is a stretch of the same ticket and is not built).
+Owner: Moustafa (SCRUM-290). Consumer: the admin's Platform health page, `/admin/health` (SCRUM-306).
 
 | Method | Path | Who | Answer |
 |---|---|---|---|
