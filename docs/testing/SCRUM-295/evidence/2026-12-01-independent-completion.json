@@ -160,9 +160,71 @@
     "Real deployed monitor target/method/settings and independent sign-off"
   ],
   "ci": {
-    "finalHead": "Pending push; PR checks are authoritative",
+    "verifiedCodeCheckpoint": "6ebfaff1b592d97df7af94b246b45fed7281b6e8",
+    "auditPushRun": 46602988439,
+    "auditPullRequestRun": 46602995974,
+    "auditControlsPassed": 127,
+    "metricsRun": 46602988363,
+    "metricsJob": 142488645770,
+    "metricsTotals": {
+      "tests": 17,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "flywayMigrations": 18,
+    "normalPushRun": 46602988389,
+    "normalPushConclusion": "success",
+    "backendTotals": {
+      "tests": 2062,
+      "failures": 0,
+      "errors": 0,
+      "existingSkipped": 4
+    },
+    "frontendPush": {
+      "passed": 2192,
+      "failed": 0,
+      "existingExpectedFail": 1,
+      "existingSkipped": 5,
+      "files": 134,
+      "lint": "success",
+      "build": "success"
+    },
+    "normalPullRequestRun": 46602995944,
+    "normalPullRequestConclusion": "failure",
+    "frontendPrJob": 142488655335,
+    "frontendPrTotals": {
+      "passed": 2191,
+      "failed": 1,
+      "existingExpectedFail": 1,
+      "existingSkipped": 5
+    },
+    "browserWorkflows": "routing success and both probes; auth; absences; Parent Inbox; tracking; integrated Driver/Parent; Transport passed on6ebfaff",
+    "parentIndependentAcceptance": "skipped by existing workflow gate; not claimed executed",
     "currentSourceMetricsWorkflowAutomatic": true,
     "historicalHeavyReplayDispatched": false,
-    "approvedReplayLabelApplied": false
+    "approvedReplayLabelApplied": false,
+    "postFixFinalHeadChecks": "https://github.com/Wassel-CMPS271/Wassel/pull/183/checks;6ebfaff failure is preserved rather than relabelled green"
+  },
+  "testOnlyCompatibilityFix": {
+    "file": "frontend/src/app/(admin)/admin/transport/page.test.tsx",
+    "originalBlobMatchesDevelop": "2e0ab4094ad7b7c23918bedb97f62a65ddc43afb",
+    "failedLine": 236,
+    "expectedMax": "2026-11-02",
+    "observedMax": null,
+    "cause": "findByLabelText resolves the mounted disabled Day input before server response sets today/max",
+    "originalFocusedResult": "passed with repeat x2;35 other cases filtered, no source skips added",
+    "fix": "await waitFor around original exact max assertions in both affected tests; no timeout increase",
+    "localAffectedSuite": {
+      "tests": 36,
+      "passed": 36,
+      "failed": 0,
+      "skipped": 0,
+      "durationSeconds": 19.13
+    },
+    "scopedEslint": "passed",
+    "productionComponentModified": false,
+    "teammateBranchModified": false,
+    "functionalAssertionsPreserved": true
   }
 }

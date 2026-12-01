@@ -4,7 +4,7 @@ Date: **1 December 2026, Asia/Beirut**. [PR #183](https://github.com/Wassel-CMPS
 
 ## Source and scope
 
-Used the existing real Git worktree `C:/Users/User/Desktop/Wassel/tmp/SCRUM-295`, branch `test/SCRUM-295-independent-s5-checks`. Normally merged accepted develop **8b2ce62e8ee407983a7216573c516c182bcfdab0** in **785f97f**, preserving all history and tests. The new develop includes the original focus-test owner's fix **6c2bf91**, monitoring proof PR **#208 / SCRUM-304**, reliability readings **#210 / SCRUM-303**, and other reviewed changes. Production source and frontend dependency manifests match develop; no teammate implementation was edited.
+Used the existing real Git worktree `C:/Users/User/Desktop/Wassel/tmp/SCRUM-295`, branch `test/SCRUM-295-independent-s5-checks`. Normally merged accepted develop **8b2ce62e8ee407983a7216573c516c182bcfdab0** in **785f97f**, preserving all history and tests. The new develop includes the original focus-test owner's fix **6c2bf91**, monitoring proof PR **#208 / SCRUM-304**, reliability readings **#210 / SCRUM-303**, and other reviewed changes. Production implementation and frontend dependency manifests match develop. The test-only Admin synchronization fix described below is on this branch; no teammate branch was modified.
 
 Jira was read, not changed: SCRUM-295 currently says **In Review**, while the GitHub PR remains Draft. SCRUM-290/291/292/293/304 say Done; those statuses are not used as substitutes for verification. This continuation ran lightweight verifier tests and five public read-only requests. **No new k6 replay, mail burst, service stop, deployment or expensive coverage-negative experiment was run.**
 
@@ -79,10 +79,28 @@ Five fresh bounded public reads are preserved in [sanitized evidence](evidence/2
 
 ## Verdict and precise remaining actions
 
+### Actual pushed-code CI checkpoint and small test-only compatibility fix
+
+Verified actual **6ebfaff1b592d97df7af94b246b45fed7281b6e8** jobs, not a historical green run:
+
+| Check | Actual result |
+| --- | --- |
+| [Push audit controls](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46602988439), [PR audit controls](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46602995974) | **123 +4 =127 passed**, no failures/skips |
+| [Current-source PostgreSQL metrics/security/delivery](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46602988363/job/142488645770) | **17 passed**, zero failures/errors/skips; actual18 Flyway migrations |
+| [Push CI](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46602988389) | All7 jobs passed; Maven **2,062 tests, zero failures/errors,4 existing skips**; frontend **2,192 passed,1 existing expected failure,5 existing skips** (134 files), ESLint/build passed |
+| [PR CI](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46602995944) | Backend/browser jobs passed; frontend **2,191 passed /1 failed**, plus existing expected failure/skips |
+| Parent Inbox, tracking, integrated Driver/Parent, Transport browser workflows | All passed on the same head; Parent independent-acceptance workflow was skipped by its pre-existing gate, not claimed executed |
+
+The new PR-only failure is **`frontend/src/app/(admin)/admin/transport/page.test.tsx:236`**, test `holds the picker to the limits of the server: nothing before 2020, nothing after its today`: expected `max="2026-11-02"`, received **null**. Its original Git blob **2e0ab4094ad7b7c23918bedb97f62a65ddc43afb** matches develop exactly. This is separate from the older student-focus failure fixed by6c2bf91.
+
+The Day input is always mounted, deliberately disabled while `today` is undefined; `setToday(answer.date)` runs only after the real client answer. `findByLabelText("Day")` therefore does not wait for the server bound. The push full suite passed; a bounded original-case check also passed with **repeat x2** (35 other tests filtered by `-t`, no source skips added). This shows nondeterministic synchronization; the original CI failure remains recorded.
+
+Applied the smallest test-only correction on **our PR branch**: use Testing Library `waitFor` around the exact existing `max` expectation in both affected date-bound tests. `min`, `max`, value and all other functional expectations remain unchanged; no timeout was increased, no retry or skip added, no production component or teammate branch edited. **The complete Admin Transport page suite passes36/36, zero failures/skips (19.13s); scoped ESLint passes.** This resolves the independently actionable compatibility defect rather than waiting for an owner to change production. Final post-fix CI remains attributable to its actual head at PR Checks;6ebfaff's failed PR run is not relabelled green.
+
 **Not ready to submit as complete; retain Draft.** Independently completed: health reconciliation/security controls, exact coverage correction and boundaries, strict load audit/measurement preparations, updated-source replay tooling, and monitoring receipt/log reconciliation.
 
 1. **Mohamad / Hashem:** raise and verify the backend coverage floor; fill genuine missing daily readings.
 2. **Mohamad / Hashem:** settle representative host/provider/auth-email capacity and supply one final approved isolated current-source40–50RPS/10min/300-user/100-sign-in result with strict1-second p95 and zero5xx. Preserve the existing quota and latency failures until then; a cap-raised run cannot be silently relabelled as default behavior.
 3. **Mohamad / Hashem:** verify actual live monitor health URL/method and settings, given observed GET200/HEAD401, and sign off the supplied disposable evidence. Moustafa's metrics-prefix implementation is already resolved.
 
-No Jira status, teammate branch/PR, production source, security rule or acceptance limit was changed; no force push or PR merge was performed. Only SCRUM-295 verification code, tests, workflows and reports are part of this change.
+No Jira status, teammate branch/PR, production source, security rule or acceptance limit was changed; no force push or PR merge was performed. Changes contain SCRUM-295 verification code, workflows/reports and the documented two test-only Admin assertion waits.

@@ -10,6 +10,8 @@ Coverage still needs the owner's **94.7→94.72%** backend-floor correction (or9
 
 See the [current full report and owner actions](2026-12-01-independent-completion.md) and [sanitized evidence](evidence/2026-12-01-independent-completion.json). **PR #183 stays Draft**, incomplete for submission. Jira currently says In Review; it was read, not changed. The dated history below is preserved and superseded where noted above.
 
+Actual pushed-code **6ebfaff** CI confirms127 verifier controls and17 PostgreSQL criteria passing. Normal push CI passed (frontend2192 passed plus existing expected failure/skips; Maven2062 with zero failures/errors). Its PR job exposed a new unchanged Admin Transport date-bound test race: expected server `max`, observed null before the response. Preserved that failure and corrected only the two assertion waits on our branch; full affected page suite **36/36** and scoped ESLint pass, with original expectations intact. See the current report for exact jobs and final-head Checks. No production component or teammate branch changed.
+
 ## 30 November 2026 — exact 3d6a6e8 frontend failure diagnosed
 
 The latest **3d6a6e8** push failure is the students-page **route-retry focus assertion at line 479**, not the separate drag test from dc9bfbc. Reproduced the original failure locally. Push and PR jobs use the same complete Git tree; PR #183's entire frontend also matches latest develop. An observer retained/rethrew the original failures and then saw the required focus arrive later, confirming a pre-existing asynchronous test race.
