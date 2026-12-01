@@ -168,56 +168,64 @@ export async function addStudentWithAddress(
   }
 }
 
-// The bulk endpoint of docs/contracts/students-import.md does not exist yet
-// (SCRUM-300), so each row is still one POST to single create, one after
-// another; `row` is never sent. The answer is shaped like the contract's
-// ImportResult, so switching to the bulk call changes this function only.
+// The bulk endpoint of docs/contracts/students-import.md (SCRUM-300): one POST per
+// batch of at most 500 rows, the endpoint's limit, so a longer file goes as several
+// batches, one after another. A row is sent with its line number and exactly the
+// five fields the contract names. The server checks every row on its own and
+// answers one result per row in request order, so its answer is the contract's
+// ImportResult as it is, and nothing is checked here.
 //
-// A repeat of an earlier row (same names in any letter case, same phone) is
-// rejected without being sent, naming the first row's line, as the contract's
-// in-request duplicate rule does. A failure with no answer for the row (no
-// connection, 401, 403, 5xx) stops the import: that row and every later one go
-// into `notSent`, and the rows already answered stay in `result`.
+// A batch with no answer stops the import: its rows and every later row go into
+// `notSent`, and the batches already answered stay in `result`.
+export const IMPORT_BATCH_SIZE = 500;
+
 export async function importStudents(rows: ImportRow[]): Promise<StudentImport> {
   const results: RowResult[] = [];
   const notSent: NotSentRow[] = [];
-  const firstRowOf = new Map<string, number>();
-  let stoppedAt: number | undefined;
 
-  for (const importRow of rows) {
-    const { row } = importRow;
-    if (stoppedAt !== undefined) {
-      notSent.push({ row, message: `The import stopped at row ${stoppedAt}.` });
-      continue;
-    }
-
-    const key = `${importRow.firstName.trim().toLowerCase()}\u0000${importRow.lastName.trim().toLowerCase()}\u0000${importRow.guardianPhone.trim()}`;
-    const firstRow = firstRowOf.get(key);
-    if (firstRow !== undefined) {
-      results.push({ row, status: "rejected", errors: { guardianPhone: `Same student and guardian phone as row ${firstRow}.` } });
-      continue;
-    }
-    firstRowOf.set(key, row);
-
+  for (let start = 0; start < rows.length; start += IMPORT_BATCH_SIZE) {
+    const batch = rows.slice(start, start + IMPORT_BATCH_SIZE);
     try {
-      results.push({ row, status: "created", student: await addStudent(importRow) });
+      const answer = await request<ImportResult>(`${STUDENTS_PATH}/import`, {
+        method: "POST",
+        body: {
+          students: batch.map(({ row, firstName, lastName, grade, guardianName, guardianPhone }) => ({
+            row,
+            firstName,
+            lastName,
+            grade,
+            guardianName,
+            guardianPhone,
+          })),
+        },
+      });
+      results.push(...answer.results);
     } catch (error) {
-      if (error instanceof ApiValidationError) {
-        results.push({ row, status: "rejected", errors: { ...error.errors } });
-      } else if (error instanceof ApiError && error.status === 409) {
-        // Single create's only 409 is a duplicate, which it reports under guardianPhone.
-        results.push({ row, status: "rejected", errors: { guardianPhone: "A student with this name and guardian phone already exists." } });
-      } else if (error instanceof ApiError && error.status === 400) {
-        // No field to put it under, and every later row would get the same answer.
-        stoppedAt = row;
-        notSent.push({ row, message: "The server refused this row without saying why. It was not saved." });
-      } else {
-        stoppedAt = row;
-        notSent.push({ row, message: "The import stopped here. This row may or may not have been saved." });
+      const message = refusalMessage(error) ?? "The import stopped here. These rows may or may not have been saved.";
+      for (const { row } of batch) {
+        notSent.push({ row, message });
       }
+      for (const { row } of rows.slice(start + batch.length)) {
+        notSent.push({ row, message: `The import stopped at row ${batch[0].row}.` });
+      }
+      break;
     }
   }
 
   const created = results.filter((result) => result.status === "created").length;
   return { result: { created, rejected: results.length - created, results }, notSent };
+}
+
+// A 4xx means the server refused the whole request and created nobody (a 400's
+// errors.students already says why); anything else, a 5xx or no connection, is a
+// lost answer, which the contract tells the client to treat as "may or may not
+// have been saved".
+function refusalMessage(error: unknown): string | undefined {
+  if (error instanceof ApiValidationError) {
+    return error.errors.students ?? "The server refused the import. Nothing was saved.";
+  }
+  if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+    return "The server refused the import. Nothing was saved.";
+  }
+  return undefined;
 }

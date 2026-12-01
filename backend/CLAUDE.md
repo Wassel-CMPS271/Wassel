@@ -237,9 +237,8 @@ that's the structure this codebase moved away from.
 - `students` — student roster. Real module: add (with an optional address, SCRUM-213), list,
   search/filter by query/status/grade/route (SCRUM-167), and editing address, map-pin location,
   and parent-linking (SCRUM-166) are done. Pausing and archiving a student is the `roster` module (SCRUM-270, below); a student is `ACTIVE`, `PAUSED` or `INACTIVE` (archived). The
-  frontend's CSV import screen (SCRUM-160) calls this module's own create-student endpoint
-  once per row (SCRUM-193) — there is no bulk/batch endpoint, so a large file is one request
-  per row, sequential and not atomic: a failure partway through leaves a partial import. The old `route` string column
+  frontend's CSV import screen (SCRUM-160) used to call this module's own create-student endpoint
+  once per row (SCRUM-193); it now calls the bulk endpoint below, one request per 500 rows. The old `route` string column
   exists for filtering only and is never written; real route membership (SCRUM-209) is
   `routeId`/`stopPosition`, a student is a stop on at most one route, and `stopPosition` is a
   watermark (next = current max + 1 on that route), not a compacted sequence — removing a stop

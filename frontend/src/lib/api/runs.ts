@@ -209,8 +209,7 @@ export function confirmStudent(
 }
 
 // The head of transportation's Today screen (SCRUM-255). Today when `date` is omitted; asking for another
-// date only reads runs that already exist. Until SCRUM-233 and SCRUM-239 are merged the screen uses
-// runsSample.ts instead; the PR that switches to these deletes it.
+// date only reads runs that already exist.
 export function getRunsDay(date?: string): Promise<RunsDay> {
   return request<RunsDay>(`/api/head-of-transport/runs${dateQuery(date)}`);
 }

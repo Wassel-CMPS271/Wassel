@@ -1,6 +1,6 @@
 # Students import contract (SCRUM-59)
 
-**Status: implemented by SCRUM-300** (see [Decisions](#decisions-backend-owner-scrum-300)). Until the frontend switches to it, the CSV import screen still calls the single create (`POST /api/head-of-transport/students`) once per row.
+**Status: implemented by SCRUM-300** (see [Decisions](#decisions-backend-owner-scrum-300)). The CSV import screen calls it, one request per 500 rows (`importStudents` in `frontend/src/lib/api/students.ts`).
 
 The head of transportation imports many students from a file in one request and gets a result for every row. Build against this page, not against each other's code. One school.
 

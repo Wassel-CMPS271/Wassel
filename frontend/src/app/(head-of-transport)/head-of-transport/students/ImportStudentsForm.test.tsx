@@ -9,34 +9,45 @@ afterEach(() => {
 });
 
 const HEADER = "firstName,lastName,grade,guardianName,guardianPhone";
-const STUDENTS_URL = "http://localhost:8080/api/head-of-transport/students";
+const IMPORT_URL = "http://localhost:8080/api/head-of-transport/students/import";
 
-// One answer per POST, in order: "created" echoes the body back as a Student,
-// an Error is a network failure.
-type Answer = "created" | { status: number; body?: unknown } | Error;
+// The bulk endpoint, one POST for the whole file. An array has one answer per row sent, in order:
+// "created" echoes the row back as a Student, { errors } is a rejected row. A { status, body } or an
+// Error is the whole request failing (a refusal, or a network failure).
+type RowAnswer = "created" | { errors: Record<string, string> };
+type Failure = { status: number; body?: unknown } | Error;
 
-function stubBackend(answers: Answer[]) {
-  let calls = 0;
+function stubBackend(answer: RowAnswer[] | Failure) {
   const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
-    const answer = answers[calls++];
-    if (answer === undefined) throw new Error("more requests than answers");
     if (answer instanceof Error) throw answer;
-    if (answer === "created") {
-      const body = JSON.parse(init.body as string);
-      const student = {
-        id: `st-${calls}`, ...body, status: "active", address: null, latitude: null, longitude: null,
-        route: null, parentUserId: null, createdAt: "2026-11-20T09:30:00Z",
-      };
-      return { ok: true, status: 201, json: async () => student };
+    if (!Array.isArray(answer)) {
+      return { ok: false, status: answer.status, json: async () => answer.body };
     }
-    return { ok: answer.status < 300, status: answer.status, json: async () => answer.body };
+    const { students } = JSON.parse(init.body as string) as { students: Array<{ row: number }> };
+    const results = students.map(({ row, ...fields }, index) => {
+      const rowAnswer = answer[index];
+      if (rowAnswer === undefined) throw new Error("more rows than answers");
+      if (rowAnswer === "created") {
+        return {
+          row, status: "created",
+          student: {
+            id: `st-${row}`, ...fields, status: "active", address: null, latitude: null, longitude: null,
+            route: null, parentUserId: null, createdAt: "2026-11-20T09:30:00Z",
+          },
+        };
+      }
+      return { row, status: "rejected", errors: rowAnswer.errors };
+    });
+    const created = results.filter((result) => result.status === "created").length;
+    return { ok: true, status: 200, json: async () => ({ created, rejected: results.length - created, results }) };
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
 
-function postedBodies(fetchMock: ReturnType<typeof stubBackend>) {
-  return fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body as string));
+// Every row sent, over all the POSTs.
+function postedRows(fetchMock: ReturnType<typeof stubBackend>) {
+  return fetchMock.mock.calls.flatMap(([, init]) => JSON.parse(init.body as string).students);
 }
 
 // The real API call behind a spy, so the tests can check what the form passed.
@@ -96,8 +107,9 @@ it("previews a valid file's rows and imports them, showing the result and lettin
   expect(within(dialog).getByText("2 students added.")).toBeInTheDocument();
   expect(within(dialog).getByText("Created: 2 · Rejected: 0 · Skipped: 0 · Not sent: 0")).toBeInTheDocument();
   expect(within(dialog).queryByRole("list")).not.toBeInTheDocument();
-  expect(fetchMock).toHaveBeenCalledTimes(2);
-  expect(fetchMock.mock.calls.every(([url]) => url === STUDENTS_URL)).toBe(true);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(fetchMock.mock.calls[0][0]).toBe(IMPORT_URL);
+  expect(postedRows(fetchMock).map((row) => row.row)).toEqual([2, 3]);
 
   fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -106,10 +118,7 @@ it("previews a valid file's rows and imports them, showing the result and lettin
 it("lists a row the server rejected with its line, name, field label and the server's message", async () => {
   stubBackend([
     "created",
-    {
-      status: 409,
-      body: { detail: "Student already exists", errors: { guardianPhone: "A student named Hadi Bou Saab with guardian phone +961 70 333 222 already exists." } },
-    },
+    { errors: { guardianPhone: "A student named Hadi Bou Saab with guardian phone +961 70 333 222 already exists." } },
   ]);
   render(<ImportStudentsForm onImport={realImport()} />);
 
@@ -187,8 +196,8 @@ it("reads quoted cells with commas and escaped quotes, and sends them as one val
 
   fireEvent.click(within(dialog).getByRole("button", { name: "Import 1 student" }));
   await within(dialog).findByText("Import complete");
-  expect(postedBodies(fetchMock)).toEqual([
-    { firstName: "Hadi", lastName: "Bou Saab, Jr.", grade: "Grade 5", guardianName: 'Lina "Lulu" Bou Saab', guardianPhone: "+961 70 333 222" },
+  expect(postedRows(fetchMock)).toEqual([
+    { row: 2, firstName: "Hadi", lastName: "Bou Saab, Jr.", grade: "Grade 5", guardianName: 'Lina "Lulu" Bou Saab', guardianPhone: "+961 70 333 222" },
   ]);
 });
 
@@ -242,11 +251,12 @@ it("clears the file input after an error, so picking the same file again (e.g. o
   expect(await within(dialog).findByText("Preview: big.csv")).toBeInTheDocument();
 });
 
-it("shows one list sorted by line that mixes skipped, rejected and not-sent rows, with a note that the import stopped", async () => {
+it("shows one list sorted by line that mixes skipped and rejected rows", async () => {
   const fetchMock = stubBackend([
     "created",
-    { status: 400, body: { detail: "Validation failed", errors: { guardianPhone: 'Use a format like "+961 3 123 456" or "+961 70 234 567"' } } },
-    new TypeError("Failed to fetch"),
+    { errors: { guardianPhone: 'Use a format like "+961 3 123 456" or "+961 70 234 567"' } },
+    "created",
+    "created",
   ]);
   render(<ImportStudentsForm onImport={realImport()} />);
 
@@ -266,21 +276,68 @@ it("shows one list sorted by line that mixes skipped, rejected and not-sent rows
   fireEvent.click(within(dialog).getByRole("button", { name: "Import 4 students" }));
 
   await within(dialog).findByText("Import complete");
-  expect(fetchMock).toHaveBeenCalledTimes(3);
-  expect(within(dialog).getByText("Created: 1 · Rejected: 1 · Skipped: 1 · Not sent: 2")).toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(within(dialog).getByText("Created: 3 · Rejected: 1 · Skipped: 1 · Not sent: 0")).toBeInTheDocument();
   expect(problemItems(dialog)).toEqual([
     'Row 3 · Rami Aziz — Guardian phone: Use a format like "+961 3 123 456" or "+961 70 234 567"',
     "Row 4 · Nour Haddad — Grade: Grade is required",
-    "Row 5 · Hadi Bou Saab — Not sent: The import stopped here. This row may or may not have been saved.",
-    "Row 6 · Zeina Fakhoury — Not sent: The import stopped at row 5.",
+  ]);
+  expect(within(dialog).queryByText(/The import stopped/)).not.toBeInTheDocument();
+});
+
+it("lists every sent row as not sent, with the stopped note, when the request gets no answer", async () => {
+  const fetchMock = stubBackend(new TypeError("Failed to fetch"));
+  render(<ImportStudentsForm onImport={realImport()} />);
+
+  const dialog = openForm();
+  selectFile(
+    dialog,
+    [
+      HEADER,
+      "Lina,Daher,Grade 4,Rami Daher,+961 3 123 456",
+      "Rami,Aziz,Grade 2,Samir Aziz,03 444 333",
+      "Nour,Haddad,,Karim Haddad,+961 3 555 666",
+      "Hadi,Bou Saab,Grade 5,Lina Bou Saab,+961 70 333 222",
+      "Zeina,Fakhoury,Grade 3,Nabil Fakhoury,+961 3 222 111",
+    ].join("\n"),
+  );
+  await within(dialog).findByText("Preview: students.csv");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Import 4 students" }));
+
+  await within(dialog).findByText("Import complete");
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(within(dialog).getByText("Created: 0 · Rejected: 0 · Skipped: 1 · Not sent: 4")).toBeInTheDocument();
+  expect(problemItems(dialog)).toEqual([
+    "Row 2 · Lina Daher — Not sent: The import stopped here. These rows may or may not have been saved.",
+    "Row 3 · Rami Aziz — Not sent: The import stopped here. These rows may or may not have been saved.",
+    "Row 4 · Nour Haddad — Grade: Grade is required",
+    "Row 5 · Hadi Bou Saab — Not sent: The import stopped here. These rows may or may not have been saved.",
+    "Row 6 · Zeina Fakhoury — Not sent: The import stopped here. These rows may or may not have been saved.",
   ]);
   expect(
     within(dialog).getByText(/The import stopped before every row was sent\. A row marked as possibly saved may already be in the roster/),
   ).toBeInTheDocument();
 });
 
+it("says nothing was saved when the server refuses the whole request", async () => {
+  stubBackend({ status: 403, body: { detail: "Access denied" } });
+  render(<ImportStudentsForm onImport={realImport()} />);
+
+  const dialog = openForm();
+  selectFile(dialog, VALID_CSV);
+  await within(dialog).findByText("Preview: students.csv");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Import 2 students" }));
+
+  await within(dialog).findByText("Import complete");
+  expect(within(dialog).getByText("Created: 0 · Rejected: 0 · Skipped: 0 · Not sent: 2")).toBeInTheDocument();
+  expect(problemItems(dialog)).toEqual([
+    "Row 2 · Lina Daher — Not sent: The server refused the import. Nothing was saved.",
+    "Row 3 · Hadi Bou Saab — Not sent: The server refused the import. Nothing was saved.",
+  ]);
+});
+
 it("does not show the stopped note when every row got an answer", async () => {
-  stubBackend(["created", { status: 409, body: { errors: { guardianPhone: "Taken" } } }]);
+  stubBackend(["created", { errors: { guardianPhone: "Taken" } }]);
   render(<ImportStudentsForm onImport={realImport()} />);
 
   const dialog = openForm();
@@ -294,8 +351,8 @@ it("does not show the stopped note when every row got an answer", async () => {
 
 it("numbers rows by file line through a BOM, CRLF, blank lines and a quoted newline, in the preview and the results", async () => {
   stubBackend([
-    { status: 409, body: { errors: { guardianPhone: "A student named Lina Daher with guardian phone +961 3 123 456 already exists." } } },
-    { status: 400, body: { errors: { guardianPhone: 'Use a format like "+961 3 123 456" or "+961 70 234 567"' } } },
+    { errors: { guardianPhone: "A student named Lina Daher with guardian phone +961 3 123 456 already exists." } },
+    { errors: { guardianPhone: 'Use a format like "+961 3 123 456" or "+961 70 234 567"' } },
   ]);
   render(<ImportStudentsForm onImport={realImport()} />);
 
@@ -355,7 +412,7 @@ it("keeps the dialog open on Escape while an import is running", async () => {
 });
 
 it("announces the outcome through a status region that is already in the dialog before the import", async () => {
-  stubBackend(["created", { status: 409, body: { errors: { guardianPhone: "Taken" } } }]);
+  stubBackend(["created", { errors: { guardianPhone: "Taken" } }]);
   render(<ImportStudentsForm onImport={realImport()} />);
 
   const dialog = openForm();
@@ -382,12 +439,13 @@ it("reads the contract's sample file into request.json's six rows and shows resp
     "Tarek,Mansour,4,Maya Mansour,+961 3 411 001",
     ",Khoury,  ,Joseph Khoury,+961 71 555 444",
   ].join("\n");
-  // response-partial.json's answers for rows 2, 3, 5 and 7; row 6 is a repeat and is never sent.
+  // response-partial.json's answers for rows 2, 3, 5, 6 and 7: the server judges the repeat (row 6) itself.
   const fetchMock = stubBackend([
     "created",
     "created",
-    { status: 400, body: { errors: { guardianPhone: 'Use a format like "+961 3 123 456" or "+961 70 234 567"' } } },
-    { status: 409, body: { errors: { guardianPhone: "A student named Tarek Mansour with guardian phone +961 3 411 001 already exists." } } },
+    { errors: { guardianPhone: 'Use a format like "+961 3 123 456" or "+961 70 234 567"' } },
+    { errors: { guardianPhone: "Same student and guardian phone as row 2." } },
+    { errors: { guardianPhone: "A student named Tarek Mansour with guardian phone +961 3 411 001 already exists." } },
   ]);
   const onImport = realImport();
   render(<ImportStudentsForm onImport={onImport} />);
@@ -403,7 +461,7 @@ it("reads the contract's sample file into request.json's six rows and shows resp
   expect(onImport.mock.calls[0][0].map((row) => row.row)).toEqual([2, 3, 5, 6, 7]);
 
   await within(dialog).findByText("Import complete");
-  expect(postedBodies(fetchMock).map((body) => body.firstName)).toEqual(["Zeina", "Hadi", "Rami", "Tarek"]);
+  expect(postedRows(fetchMock).map((row) => row.firstName)).toEqual(["Zeina", "Hadi", "Rami", "zeina", "Tarek"]);
   expect(within(dialog).getByText("2 students added.")).toBeInTheDocument();
   expect(within(dialog).getByText("Created: 2 · Rejected: 3 · Skipped: 1 · Not sent: 0")).toBeInTheDocument();
   expect(problemItems(dialog)).toEqual([

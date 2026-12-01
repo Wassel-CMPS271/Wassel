@@ -4,7 +4,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getAbsentStudents, getRunLocations, getRunReassignments, getRunsDay, reassignRun } from "./runs";
 import { ApiError, ApiValidationError } from "./errors";
-import { getAbsentStudents as sampleAbsent, getRunsDay as sampleRuns } from "./runsSample";
 import runsFixture from "./__fixtures__/runs/hot-runs.json";
 import absencesFixture from "./__fixtures__/runs/hot-absences.json";
 import reassignRequest from "../../../../docs/contracts/samples/runs/hot-reassign-request.json";
@@ -218,12 +217,5 @@ describe("run locations (head of transportation, SCRUM-261/262)", () => {
     mockFetchOnce(false, 403, { detail: "Access denied" });
 
     await expect(getRunLocations()).rejects.toMatchObject({ status: 403, message: "Access denied" });
-  });
-});
-
-describe("the temporary sample client", () => {
-  it("answers with the contract's sample JSON, which has the same shape as the real calls", async () => {
-    await expect(sampleRuns()).resolves.toEqual(runsFixture);
-    await expect(sampleAbsent()).resolves.toEqual(absencesFixture);
   });
 });
