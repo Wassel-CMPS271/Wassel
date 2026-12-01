@@ -90,10 +90,40 @@ export function verifySteadyState(summary, fiveXxMetricName) {
   return { requests: result.requests, checks: result.checks, pass: result.pass };
 }
 
+// Complete school acceptance is deliberately stricter than a five-metric
+// steady-state observation. Missing phase/burst measurements cannot be inferred
+// from the planned scenario, total request rate or a green native threshold.
+export function inspectSchoolLoad(summary, fiveXxMetricName) {
+  const result = inspectSteadyState(summary, fiveXxMetricName);
+  const missing = [...result.missing];
+  const checks = [...result.checks];
+  const add = (name, value, predicate, integer = false) => {
+    const actual = measured(value, name, missing, integer);
+    checks.push({ name, actual, pass: actual !== null && predicate(actual) });
+  };
+  for (const phase of ["steady", "signin-password", "signin-code"]) {
+    add(phase + " p95 under1000ms", values(summary, "http_req_duration{phase:" + phase + "}")?.["p(95)"], value => value < 1000);
+  }
+  add("whole sign-in p95 under1000ms", values(summary,"sign_in_duration")?.["p(95)"], value => value < 1000);
+  add("zero failed sign-ins", values(summary,"sign_in_failures")?.count, value => value === 0, true);
+  add("zero failed functional checks", values(summary,"checks")?.fails, value => value === 0, true);
+  add("failed HTTP request fraction under0.001", values(summary,"http_req_failed")?.rate ?? values(summary,"http_req_failed")?.value, value => value < 0.001);
+  add("260 observed parent actors", summary.independentMeasured?.parentActors, value => value === 260, true);
+  add("40 observed driver actors", summary.independentMeasured?.driverActors, value => value === 40, true);
+  add("100 completed burst iterations", summary.independentMeasured?.completedBurst, value => value === 100, true);
+  add("burst arrivals start at or after0ms", summary.independentMeasured?.burstFirstArrivalMs, value => value >= 0);
+  add("last burst arrival before60000ms", summary.independentMeasured?.burstLastArrivalMs, value => value < 60000);
+  // A reported aggregate rate can contain provider lookups and setup traffic.
+  if (!summary.independentMeasured) missing.push("backend-only steady measurements");
+  return { ...result, checks, missing, complete: missing.length === 0,
+    pass: missing.length === 0 && checks.every(check => check.pass),
+    scope: result.scope + " Full acceptance additionally requires all phase latencies, successful real sign-ins, functional checks, observed steady actors and burst arrivals. Dataset, source and container limits still need the independent environment artifact." };
+}
+
 function main() {
   if (process.argv.length !== 4) throw new Error("Usage: node scripts/scrum295-load-audit.mjs <k6-summary.json> <explicit_5xx_counter_name>");
   const [filename, metricName] = process.argv.slice(2);
-  const result = inspectSteadyState(JSON.parse(readFileSync(filename, "utf8")), metricName);
+  const result = inspectSchoolLoad(JSON.parse(readFileSync(filename, "utf8")), metricName);
   console.log("k6 requests recorded: " + result.requests);
   for (const check of result.checks) console.log((check.actual === null ? "UNVERIFIED " : check.pass ? "PASS " : "FAIL ") + check.name + " — measured: " + check.actual);
   console.log(result.scope);

@@ -1,5 +1,15 @@
 # SCRUM-295 — independent Sprint 5 verification
 
+## 1 December 2026 — independent corrections and monitoring proof review
+
+Merged accepted develop **8b2ce62** in **785f97f**. Completed health-contract reconciliation with stronger privacy/negative controls, precise coverage-floor correction tests, and strict load-audit/pacing/measurement preparations. **127/127 lightweight controls pass (123 general +4 ESM adapter controls), zero failures/skips.** No new load, burst, deployment or outage was run. Current-source17-criterion metrics and ordinary CI remain automatic; historical/heavy experiments are explicit, with every original failure gate preserved.
+
+Reviewed merged SCRUM-304 receipts, incident and check log: real email/Discord DOWN/UP evidence and **10m16s provider-counted outage** now exist. The previous missing-receipts blocker is obsolete. Actual public health is **GET200 / HEAD401** while the feed says both real monitors are up; their full URL/method/settings still need Mohamad/Hashem verification. Health's safe Spring group names are accepted; component/details/unknown-field leakage and false outage success remain rejected.
+
+Coverage still needs the owner's **94.7→94.72%** backend-floor correction (or94.8% with one decimal). Frontend86.6% stays unchanged. The default120-email cap cannot serve300 setup +100 burst sends; the preserved post-H1217.2911ms p95 still fails1second. Prepared pacing estimates46.25RPS but has **not** been benchmarked; no successful integrated load is claimed.
+
+See the [current full report and owner actions](2026-12-01-independent-completion.md) and [sanitized evidence](evidence/2026-12-01-independent-completion.json). **PR #183 stays Draft**, incomplete for submission. Jira currently says In Review; it was read, not changed. The dated history below is preserved and superseded where noted above.
+
 ## 30 November 2026 — exact 3d6a6e8 frontend failure diagnosed
 
 The latest **3d6a6e8** push failure is the students-page **route-retry focus assertion at line 479**, not the separate drag test from dc9bfbc. Reproduced the original failure locally. Push and PR jobs use the same complete Git tree; PR #183's entire frontend also matches latest develop. An observer retained/rethrew the original failures and then saw the required focus arrive later, confirming a pre-existing asynchronous test race.

@@ -1,19 +1,16 @@
-name: SCRUM-295 independent candidate and acceptance probes
+name: SCRUM-295 historical candidate and acceptance probes
 
 on:
-  push:
-    branches: [test/SCRUM-295-independent-s5-checks]
-    paths:
-      - 'verification/scrum295/**'
-      - 'scripts/scrum295-*.mjs'
-      - '.github/workflows/scrum295-metrics-candidate.yml'
+  # Preserve reproducibility of the original pinned defects/negative controls.
+  # Current-source17-criterion verification runs on every push separately in
+  # scrum295-notification-candidate.yml. Replays of old full loads are explicit.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   independent-metrics-candidate:
-    if: github.event_name == 'push' || github.head_ref == 'test/SCRUM-295-independent-s5-checks'
     name: Independent metrics criteria against pinned PR 187
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -10,6 +10,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { verifyMetricsSnapshot } from "./scrum295-metrics-contract.mjs";
+import { verifyPublicHealth } from "./scrum295-health-contract.mjs";
 
 const needed = [
   "SCRUM295_BASE_URL",
@@ -82,9 +83,7 @@ test("health remains public and contains no component details", async () => {
   const res = await request("/actuator/health");
   assert.equal(res.status, 200);
   const body = await res.json();
-  assert.equal(body.status, "UP");
-  assert.equal(Object.hasOwn(body, "components"), false);
-  assert.equal(Object.hasOwn(body, "details"), false);
+  assert.equal(verifyPublicHealth(body).status, "UP");
 });
 
 test("non-health actuator endpoints remain private", async () => {

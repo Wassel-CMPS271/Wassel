@@ -92,3 +92,14 @@ test("a rounded floor even 0.02pp below the minimum is still refused", () => {
   lower.backend = { metric: "LINE", baseline: 96.72, floor: 94.7 };
   assert.throws(() => verifyCoverage(lower, jacoco(97, 3), vitest(71, 100)), /minus 2/);
 });
+
+test("the exact two-decimal backend correction passes without lowering the policy", () => {
+  const corrected=structuredClone(contract);
+  corrected.backend={metric:"LINE",baseline:96.72,floor:94.72};
+  assert.equal(verifyCoverage(corrected,jacoco(9472,528),vitest(71,100)).pass,true);
+  assert.equal(verifyCoverage(corrected,jacoco(94719,5281),vitest(71,100)).pass,false);
+});
+test("one-decimal backend policy must round up to94.8; frontend86.6 is already conservative", () => {
+  const corrected={backend:{metric:"LINE",baseline:96.72,floor:94.8},frontend:{metric:"lines",baseline:88.58,floor:86.6}};
+  assert.equal(verifyCoverage(corrected,jacoco(95,5),vitest(87,100)).pass,true);
+});

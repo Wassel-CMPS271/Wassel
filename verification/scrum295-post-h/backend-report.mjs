@@ -3,7 +3,9 @@ import {readFileSync,readdirSync,writeFileSync} from "node:fs";
 import {summarizeJUnit} from "../../scripts/scrum295-junit-summary.mjs";
 import {jacocoPercent} from "../../scripts/scrum295-coverage-audit.mjs";
 import {poolMeasurements,completePoolMeasurements} from "./pool-measurements.mjs";
-const output={candidateSource:"cab56d67dabe1acf69884607c87bf936c92309e4",command:"./mvnw -B verify -Dmeasure.SCRUM-289=true",scope:"Author full backend tests rerun unchanged; gated pool measurement explicitly enabled. Author test-profile quotas differ from deployment defaults and do not prove full default-quota school acceptance."};
+const source=process.env.SCRUM295_CANDIDATE_SHA;
+if(!/^[a-f0-9]{40}$/.test(source ?? ""))throw Error("Reviewed candidate SHA is required");
+const output={candidateSource:source,command:"./mvnw -B verify -Dmeasure.SCRUM-289=true",scope:"Author full backend tests rerun unchanged; gated pool measurement explicitly enabled. Author test-profile quotas differ from deployment defaults and do not prove full default-quota school acceptance."};
 try {
   output.nativeExit=Number(readFileSync("tmp/posth-maven-exit.txt","utf8").trim());
   const directory="candidate-backend/backend/target/surefire-reports";

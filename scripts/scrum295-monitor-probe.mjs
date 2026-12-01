@@ -12,9 +12,10 @@
  */
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
+import { verifyPublicHealth } from "./scrum295-health-contract.mjs";
 
 const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
-const knownLiveHosts = new Set(["wassel-production.up.railway.app"]);
+const knownLiveHosts = new Set(["wassel-production.up.railway.app", "wassel-production-a0724bec.up.railway.app", "wassel-sooty.vercel.app"]);
 
 export function validatedOrigin(input, allowRemote = false) {
   let url;
@@ -53,13 +54,11 @@ export async function checkTarget(origin, kind, fetchFn = fetch) {
       return { kind, status, up: false, reason: "health-not-200" };
     }
     const payload = await response.json();
-    return {
-      kind,
-      status,
-      up: payload?.status === "UP" &&
-        !Object.hasOwn(payload, "components") && !Object.hasOwn(payload, "details"),
-      reason: "minimal-health-payload",
-    };
+    try {
+      return { kind, status, up: verifyPublicHealth(payload).status === "UP", reason: "minimal-health-payload" };
+    } catch {
+      return { kind, status, up: false, contractValid: false, reason: "invalid-public-health-contract" };
+    }
   } catch (error) {
     return {
       kind, status: null, up: false,
@@ -77,7 +76,7 @@ export function checkExpectation(observations, expectations) {
       throw new Error("Missing explicit up/down expectation for " + observed.kind);
     }
     return {
-      ...observed, expected, pass: observed.up === (expected === "up"),
+      ...observed, expected, pass: observed.contractValid !== false && observed.up === (expected === "up"),
     };
   });
 }

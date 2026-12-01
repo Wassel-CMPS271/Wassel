@@ -1,14 +1,24 @@
 name: SCRUM-295 isolated post-H and live metrics verification
 on:
-  push:
-    branches: [test/SCRUM-295-independent-s5-checks]
-    paths:
-      - 'verification/scrum295-post-h/**'
-      - '.github/workflows/scrum295-post-h.yml'
+  # Measurement replay is explicit: a documentation/verifier push must not
+  # automatically repeat10-minute load and controlled-outage experiments.
+  # The native assertions, failure exits and cleanup below remain mandatory.
+  # The explicit PR label also works before this workflow reaches the default
+  # branch (workflow_dispatch alone may not be offered there yet).
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: 'Reviewed full commit SHA for an explicitly authorized disposable replay'
+        type: string
+        required: true
+        default: '8b2ce62e8ee407983a7216573c516c182bcfdab0'
 permissions:
   contents: read
 jobs:
   evidence-parser-controls:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.number == 183 && github.event.label.name == 'scrum295-approved-replay')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -21,6 +31,7 @@ jobs:
       - run: node --test verification/scrum295-post-h/pool-measurements.test.mjs
 
   isolated-candidate-runtime:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.number == 183 && github.event.label.name == 'scrum295-approved-replay')
     name: Isolated ${{ matrix.mode }} candidate verification
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -30,15 +41,13 @@ jobs:
         include:
           - mode: full
             project: scrum295-posth-full
-            source: cab56d67dabe1acf69884607c87bf936c92309e4
           - mode: burst
             project: scrum295-posth-burst
-            source: cab56d67dabe1acf69884607c87bf936c92309e4
           - mode: metrics-http
             project: scrum295-metrics-http
-            source: e9de4167a5d669289461b5054b5f0a28f8238358
     env:
       SCRUM295_MODE: ${{ matrix.mode }}
+      SCRUM295_CANDIDATE_SHA: ${{ inputs.candidate_sha || github.event.pull_request.head.sha }}
       SCRUM295_LOAD_PROJECT: ${{ matrix.project }}-${{ github.run_id }}
       SCRUM295_CANDIDATE_BACKEND: ${{ github.workspace }}/candidate-backend/backend
       SCRUM295_VERIFIER_ROOT: ${{ github.workspace }}
@@ -54,12 +63,12 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.source }}
+          ref: ${{ inputs.candidate_sha || github.event.pull_request.head.sha }}
           path: candidate-backend
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 7a938f500228f6aff0c86c1a79ed029ed0e4f65b
+          ref: ${{ inputs.candidate_sha || github.event.pull_request.head.sha }}
           path: candidate-load
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -67,6 +76,9 @@ jobs:
           node-version: '24'
       - name: Prepare fresh private result paths and the scoped runner
         run: |
+          node -e "require('node:assert/strict').match(process.env.SCRUM295_CANDIDATE_SHA, /^[a-f0-9]{40}$/)"
+          test "$(git -C candidate-backend rev-parse HEAD)" = "$SCRUM295_CANDIDATE_SHA"
+          test "$(git -C candidate-load rev-parse HEAD)" = "$SCRUM295_CANDIDATE_SHA"
           mkdir -p tmp candidate-load/loadtest/results
           chmod 777 candidate-load/loadtest/results
           test ! -e candidate-load/loadtest/scrum295-entry.js
@@ -99,16 +111,19 @@ jobs:
         run: docker compose -p "$SCRUM295_LOAD_PROJECT" -f candidate-load/loadtest/docker-compose.yml -f verification/scrum295/docker-isolated.yml -f verification/scrum295-post-h/candidate.yml down -v
 
   post-h-full-backend:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.number == 183 && github.event.label.name == 'scrum295-approved-replay')
     name: Unchanged SCRUM-289 full Maven and enabled pool measurement
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      SCRUM295_CANDIDATE_SHA: ${{ inputs.candidate_sha || github.event.pull_request.head.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: cab56d67dabe1acf69884607c87bf936c92309e4
+          ref: ${{ inputs.candidate_sha || github.event.pull_request.head.sha }}
           path: candidate-backend
           persist-credentials: false
       - uses: actions/setup-java@v4
@@ -124,7 +139,8 @@ jobs:
         working-directory: candidate-backend/backend
         run: |
           mkdir -p "$GITHUB_WORKSPACE/tmp"
-          test "$(git rev-parse HEAD)" = cab56d67dabe1acf69884607c87bf936c92309e4
+          node -e "require('node:assert/strict').match(process.env.SCRUM295_CANDIDATE_SHA, /^[a-f0-9]{40}$/)"
+          test "$(git rev-parse HEAD)" = "$SCRUM295_CANDIDATE_SHA"
           set +e
           sh ./mvnw -B verify -Dmeasure.SCRUM-289=true > "$GITHUB_WORKSPACE/tmp/posth-maven-native.log" 2>&1
           native_exit=$?

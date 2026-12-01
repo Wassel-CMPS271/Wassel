@@ -10,6 +10,7 @@ on:
       - 'scripts/scrum295-coverage-audit.test.mjs'
       - 'scripts/scrum295-load-audit.mjs'
       - 'scripts/scrum295-load-audit.test.mjs'
+      - 'scripts/scrum295-load-entry.test.mjs'
       - 'scripts/scrum295-monitor-probe.mjs'
       - 'scripts/scrum295-monitor-probe.test.mjs'
       - 'scripts/scrum295-coverage-probe-result.mjs'
@@ -18,6 +19,9 @@ on:
       - 'scripts/scrum295-junit-summary.test.mjs'
       - 'scripts/scrum295-metrics-contract.mjs'
       - 'scripts/scrum295-metrics-contract.test.mjs'
+      - 'scripts/scrum295-health-contract.mjs'
+      - 'scripts/scrum295-health-contract.test.mjs'
+      - 'verification/scrum295/k6-independent-entry.js'
       - 'verification/scrum295-post-h/pool-measurements*.mjs'
       - 'scripts/scrum295-verify-metrics.mjs'
       - 'scripts/scrum295-verify-metrics.test.mjs'
@@ -37,7 +41,9 @@ jobs:
         with:
           node-version: '24'
       - name: Verify coverage and load audit positive/negative controls
-        run: node --test scripts/scrum295-coverage-audit.test.mjs scripts/scrum295-load-audit.test.mjs scripts/scrum295-monitor-probe.test.mjs scripts/scrum295-verify-metrics.test.mjs scripts/scrum295-metrics-contract.test.mjs scripts/scrum295-junit-summary.test.mjs scripts/scrum295-coverage-probe-result.test.mjs verification/scrum295-post-h/pool-measurements.test.mjs
+        run: node --test scripts/scrum295-coverage-audit.test.mjs scripts/scrum295-load-audit.test.mjs scripts/scrum295-monitor-probe.test.mjs scripts/scrum295-verify-metrics.test.mjs scripts/scrum295-metrics-contract.test.mjs scripts/scrum295-health-contract.test.mjs scripts/scrum295-junit-summary.test.mjs scripts/scrum295-coverage-probe-result.test.mjs verification/scrum295-post-h/pool-measurements.test.mjs
+      - name: Verify the unchanged-callback k6 adapter without a load target
+        run: node --experimental-vm-modules --test scripts/scrum295-load-entry.test.mjs
 
 # This validates our verifier's synthetic controls only.
 # It does NOT certify the SCRUM-292 owner's real backend/frontend CI gate.

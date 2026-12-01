@@ -1,0 +1,168 @@
+{
+  "date": "2026-12-01",
+  "timezone": "Asia/Beirut",
+  "develop": "8b2ce62e8ee407983a7216573c516c182bcfdab0",
+  "mergeCommit": "785f97f",
+  "pr": 183,
+  "draft": true,
+  "jiraObserved": "In Review; unchanged",
+  "localControls": {
+    "tests": 127,
+    "passed": 127,
+    "failed": 0,
+    "skipped": 0,
+    "durationMillis": 11766.8841,
+    "scope": "Synthetic/loopback verifier controls, not performance or real-provider acceptance",
+    "generalControls": 123,
+    "k6EsmAdapterControls": 4
+  },
+  "coveragePolicy": {
+    "backendDay1Covered": 3331,
+    "backendDay1Total": 3444,
+    "backendDay1ExactPct": 96.71893147502904,
+    "backendDisplayedBaseline": 96.72,
+    "existingBackendFloor": 94.7,
+    "requiredTwoDecimalBackendFloor": 94.72,
+    "requiredJacocoRatio": 0.9472,
+    "oneDecimalConservativeAlternative": 94.8,
+    "frontendFloorUnchanged": 86.6,
+    "nativeOwnerFilesModified": false,
+    "currentReadingSource": "Merged SCRUM-303 report / run46591794939, not freshly downloaded artifacts",
+    "currentOwnerBackendCovered": 3807,
+    "currentOwnerBackendTotal": 3935,
+    "currentOwnerFrontendCovered": 4992,
+    "currentOwnerFrontendTotal": 5383
+  },
+  "monitoring": {
+    "ownerRunEvidenceIndependentlyInspected": true,
+    "newOutageExecuted": false,
+    "incidentStartBeirut": "2026-12-01T07:53:14+02:00",
+    "incidentEndBeirut": "2026-12-01T08:03:30+02:00",
+    "countedDowntimeSeconds": 616,
+    "documentedEarlyFalseIncidentSeconds": 305,
+    "totalMonitorDowntimeSeconds": 921,
+    "downAndUpEmailAndDiscordReceiptsSeen": true,
+    "deliveryLatencyFromEmailScreenshotsVerified": false,
+    "publicReadAt": "2026-12-01T07:49:29.860Z",
+    "publicObservations": [
+      {
+        "name": "backend GET",
+        "url": "https://wassel-production-a0724bec.up.railway.app/actuator/health",
+        "method": "GET",
+        "status": 200,
+        "health": {
+          "status": "UP",
+          "keys": [
+            "groups",
+            "status"
+          ],
+          "groups": [
+            "liveness",
+            "readiness"
+          ]
+        }
+      },
+      {
+        "name": "backend HEAD",
+        "url": "https://wassel-production-a0724bec.up.railway.app/actuator/health",
+        "method": "HEAD",
+        "status": 401
+      },
+      {
+        "name": "frontend HEAD",
+        "url": "https://wassel-sooty.vercel.app/",
+        "method": "HEAD",
+        "status": 200
+      },
+      {
+        "name": "monitor list",
+        "url": "https://stats.uptimerobot.com/api/getMonitorList/0oDCmNKnPa",
+        "method": "GET",
+        "status": 200,
+        "responseKeys": [
+          "status",
+          "data",
+          "psp",
+          "statistics",
+          "days"
+        ],
+        "monitors": [
+          {
+            "monitorId": 804836042,
+            "name": "wassel-production-a0724bec.up.railway.app",
+            "type": "HTTP(s)",
+            "createdAt": "2026-11-28 04:29:40",
+            "statusClass": "success",
+            "url": null
+          },
+          {
+            "monitorId": 804836043,
+            "name": "wassel-sooty.vercel.app",
+            "type": "HTTP(s)",
+            "createdAt": "2026-11-28 04:30:30",
+            "statusClass": "success",
+            "url": null
+          }
+        ],
+        "statistics": {
+          "latest_downtime": null,
+          "counts": {
+            "up": 2,
+            "down": 0,
+            "paused": 0,
+            "total": 2
+          },
+          "count_result": "All Clear"
+        }
+      },
+      {
+        "name": "incident feed",
+        "url": "https://stats.uptimerobot.com/api/getEventFeed/0oDCmNKnPa",
+        "method": "GET",
+        "status": 200,
+        "responseKeys": [
+          "status",
+          "results",
+          "meta"
+        ],
+        "eventCount": 0
+      }
+    ],
+    "remaining": "Real monitor full health URL and method/settings cannot be established from public feed; actual HEAD401 while GET200 requires Mohamad/Hashem verification"
+  },
+  "load": {
+    "newReplayExecuted": false,
+    "newPacingEstimateRps": 46.25,
+    "actualCurrentRps": null,
+    "strictP95LimitMillis": 1000,
+    "historicalPostHBurstP95Millis": 1217.2911,
+    "defaultEmailCap": 120,
+    "minimumSetupAndBurstEmails": 400,
+    "fullAuditMeasurableGates": 17,
+    "preparedEntryRuntimeValidated": false,
+    "ownerCap5000ReplayRawEvidenceSupplied": false
+  },
+  "sourceDigests": {
+    "docs/quality/uptime-alert-proof-2026-12-01.md": "1dbad96290510610c4d7a137f8ae48c15fcfb2f3892f512f5ebb2e543c9ba93e",
+    "docs/testing/SCRUM-304/target-check-log.txt": "d9606966e4a89d1babbf6b169eb26285c4f0d711cce49028ccce7549d2f1b2cb",
+    "docs/testing/SCRUM-304/08-up-email.png": "06c153c074f1c42cc6aac11bc02489cc7fbe1db2c09f61ad096b034b5db99f93",
+    "docs/testing/SCRUM-304/09-down-discord.png": "ade789851288821d2c3c00ad7cbc7bd0c72f46d846d8f6d3edd2454cec2f4357",
+    "docs/testing/SCRUM-304/10-up-discord.png": "4f6195e2d5e80c2af7889ad295d30d42fa6689b7c10dc9738a8a6b3af395cda1",
+    "docs/testing/SCRUM-304/11-down-email.png": "b8737c59e6489cd28faf1e65cd08f5283b92110831f09b3f51189c1eed12e991",
+    "docs/testing/SCRUM-304/04-up-incident-resolved.jpg": "5240eecf1009057397065ac5171c11d3835ad520e83a216788d7b57135b91fae",
+    "docs/testing/SCRUM-304/13-up-monitor-page.png": "383bcc6b2014164e6eaf1201c5f34a9e64415234b6b8c86064a2869786b9e685",
+    "loadtest/load.js": "e4ec4d5eb7892e33527f01736f31fc66d7f30e924e88b74a7ded4bd08cfefd1e",
+    "loadtest/docker-compose.yml": "f531b0de8c7498754fa505c2720e2fc61bb361bc919d8c7856a6218d4af0f5fb"
+  },
+  "remaining": [
+    "Owner backend coverage-floor correction and genuine daily-history gaps",
+    "Approved current-source load replay, representative host/provider capacity and strict latency",
+    "Real deployed monitor target/method/settings and independent sign-off"
+  ],
+  "ci": {
+    "finalHead": "Pending push; PR checks are authoritative",
+    "currentSourceMetricsWorkflowAutomatic": true,
+    "historicalHeavyReplayDispatched": false,
+    "approvedReplayLabelApplied": false
+  }
+}

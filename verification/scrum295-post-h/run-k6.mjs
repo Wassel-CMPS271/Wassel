@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import {spawnSync} from "node:child_process";
 import {readFileSync,writeFileSync} from "node:fs";
 import {compose,sql} from "./stack.mjs";
-import {inspectSteadyState} from "../../scripts/scrum295-load-audit.mjs";
+import {inspectSchoolLoad} from "../../scripts/scrum295-load-audit.mjs";
 const mode=process.env.SCRUM295_MODE;
 assert.ok(["full","burst"].includes(mode));
+assert.match(process.env.SCRUM295_CANDIDATE_SHA ?? "",/^[a-f0-9]{40}$/);
 const run=spawnSync("docker",[...compose,"run","--rm","--no-deps","k6","run","/work/scrum295-entry.js"],{stdio:"inherit",timeout:25*60*1000});
 const nativeExit=run.status ?? 1;
-const evidence={mode,candidateSource:"cab56d67dabe1acf69884607c87bf936c92309e4",nativeExit,scope:mode==="full"?"Unchanged full school scenario on SCRUM-289 defaults; no quota override":"Additional 100/minute subcriterion on a fresh default-quota stack; not full 300-user acceptance"};
+const evidence={mode,candidateSource:process.env.SCRUM295_CANDIDATE_SHA,nativeExit,scope:mode==="full"?"Original business callbacks plus independent pacing/strict thresholds; default quotas, no quota override":"Additional 100/minute subcriterion on a fresh default-quota stack; not full300-user acceptance"};
 try {
   evidence.authEmailRows=Number(sql("SELECT count(*) FROM auth_emails"));
   const summary=JSON.parse(readFileSync("candidate-load/loadtest/results/scrum295-summary.json","utf8"));
@@ -17,7 +18,7 @@ try {
   evidence.checks=collect(summary.root_group);
   evidence.nativeThresholds=Object.fromEntries(Object.entries(summary.metrics).filter(([,row])=>row.thresholds).map(([name,row])=>[name,row.thresholds]));
   evidence.observed=summary.independentMeasured;
-  if(mode==="full") evidence.audit=inspectSteadyState(summary,"server_errors");
+  if(mode==="full") evidence.audit=inspectSchoolLoad(summary,"server_errors");
   else {
     const metric=(name,field)=>summary.metrics[name]?.values?.[field];
     const byName=name=>evidence.checks.find(c=>c.name===name);

@@ -32,7 +32,7 @@ async function fixture(options = {}) {
     let code = 404;
     let data = null;
     if (request.method === "GET" && request.url === "/actuator/health") {
-      code = 200; data = { status: "UP" };
+      code = 200; data = options.health ?? { status: "UP" };
     } else if (request.method === "GET" && request.url === "/actuator/env") {
       code = role ? 404 : 401;
     } else if (request.method === "GET" && (request.url === "/api/admin/test-metrics" || request.url === "/api/admin/metrics")) {
@@ -89,6 +89,24 @@ test("passes the healthy endpoint with all role restrictions and metrics", async
   await againstFixture({}, async (origin) => {
     const result = await runVerifier(origin);
     assert.equal(result.code, 0, result.output);
+  });
+});
+
+test("accepts real grouped health while retaining all seven access checks", async () => {
+  await againstFixture({health:{status:"UP",groups:["liveness","readiness"]}}, async origin => {
+    const result=await runVerifier(origin);
+    assert.equal(result.code,0,result.output); assert.match(result.output,/tests 7/);
+  });
+});
+test("a leaking health payload fails the real HTTP verifier", async () => {
+  await againstFixture({health:{status:"UP",components:{db:{status:"UP"}}}}, async origin => {
+    const result=await runVerifier(origin);
+    assert.notEqual(result.code,0); assert.match(result.output,/unexpected public field/);
+  });
+});
+test("HTTP200 with DOWN does not pass health acceptance", async () => {
+  await againstFixture({health:{status:"DOWN"}}, async origin => {
+    const result=await runVerifier(origin); assert.notEqual(result.code,0);
   });
 });
 

@@ -2,8 +2,10 @@
 import assert from "node:assert/strict";
 import {writeFileSync} from "node:fs";
 import {verifyMetricsSnapshot} from "../../scripts/scrum295-metrics-contract.mjs";
+import {verifyPublicHealth} from "../../scripts/scrum295-health-contract.mjs";
 const BASE="http://backend:8080";
-const result={candidateSource:"e9de4167a5d669289461b5054b5f0a28f8238358",scope:"Real HTTP with password and fake-provider-delivered 2FA, private backend outage/recovery and metrics restart; no external monitor or frontend alert claim.",checks:[],externalMonitorVerified:false,frontendMonitorVerified:false};
+assert.match(process.env.SCRUM295_CANDIDATE_SHA ?? "",/^[a-f0-9]{40}$/);
+const result={candidateSource:process.env.SCRUM295_CANDIDATE_SHA,scope:"Real HTTP with password and fake-provider-delivered2FA, private backend outage/recovery and metrics restart; no external monitor or frontend alert claim.",checks:[],externalMonitorVerified:false,frontendMonitorVerified:false};
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const record=async(name,work)=>{try{const evidence=await work();result.checks.push({name,pass:true,...evidence});}catch(error){result.checks.push({name,pass:false,reason:error.message});}};
 function save(){writeFileSync("/results/metrics-http-result.json",JSON.stringify(result,null,2)+"\n");}
@@ -26,11 +28,14 @@ async function signIn(email){
 }
 async function metrics(jar){const response=await request("/api/admin/metrics",jar);assert.equal(response.status,200,"Admin metrics status");return verifyMetricsSnapshot(await response.json());}
 async function health(){
-  try{const response=await fetch(BASE+"/actuator/health",{signal:AbortSignal.timeout(800)});const body=await response.json();return {at:new Date().toISOString(),httpStatus:response.status,status:body.status,keys:Object.keys(body).sort()};}
+  let response;
+  try{response=await fetch(BASE+"/actuator/health",{signal:AbortSignal.timeout(800)});}
   catch{return {at:new Date().toISOString(),networkFailure:true};}
+  try{const value=verifyPublicHealth(await response.json());return {at:new Date().toISOString(),httpStatus:response.status,...value};}
+  catch{return {at:new Date().toISOString(),httpStatus:response.status,contractFailure:true};}
 }
 try {
-  await record("Public health is minimal",async()=>{const value=await health();assert.equal(value.httpStatus,200);assert.equal(value.status,"UP");assert.deepEqual(value.keys,["status"]);return {observation:value};});
+  await record("Public health is minimal",async()=>{const value=await health();assert.equal(value.httpStatus,200);assert.equal(value.status,"UP");return {observation:value};});
   await record("No session is refused without metric fields",async()=>{const response=await request("/api/admin/metrics");assert.equal(response.status,401);assert.ok(!(await response.text()).includes("serverErrors"));return {status:response.status};});
   const users={};for(const [role,email] of Object.entries({admin:"scrum295-admin@load.test",head:"head@load.test",driver:"driver1@load.test",parent:"parent1@load.test"}))users[role]=await signIn(email);
   await record("Real admin session receives canonical aggregate metrics",async()=>{const value=await metrics(users.admin);return {status:200,resetsOnRestart:value.resetsOnRestart};});

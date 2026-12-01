@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { verifySteadyState, inspectSteadyState } from "./scrum295-load-audit.mjs";
+import { verifySteadyState, inspectSteadyState, inspectSchoolLoad } from "./scrum295-load-audit.mjs";
 
 const summary = () => ({
   metrics: {
@@ -142,4 +142,47 @@ test("a long setup cannot disguise a short actual steady phase", () => {
   source.independentMeasured = { steadyBackendRequests: 13499, steadyElapsedMs: 300000 };
   const result = inspectSteadyState(source, "custom_http_5xx_errors");
   assert.equal(result.checks[4].actual,300);assert.equal(result.checks[4].pass,false);assert.equal(result.pass,false);
+});
+
+function schoolSummary() {
+  const s=summary();
+  for(const phase of ["steady","signin-password","signin-code"])s.metrics[`http_req_duration{phase:${phase}}`]={values:{"p(95)":850}};
+  s.metrics.sign_in_duration={values:{"p(95)":900}};
+  s.metrics.sign_in_failures={values:{count:0}};
+  s.metrics.checks={values:{passes:27000,fails:0}};
+  s.metrics.http_req_failed={values:{rate:0}};
+  s.independentMeasured={steadyBackendRequests:27000,steadyElapsedMs:600000,parentActors:260,driverActors:40,completedBurst:100,burstFirstArrivalMs:0,burstLastArrivalMs:59400};
+  return s;
+}
+test("full school evidence meets every measurable gate without using a3-second exception",()=>{
+  const result=inspectSchoolLoad(schoolSummary(),"custom_http_5xx_errors");
+  assert.equal(result.pass,true);assert.equal(result.complete,true);assert.equal(result.checks.length,17);
+});
+test("an aggregate p95 cannot hide a slow password or complete sign-in",()=>{
+  for(const metric of ["http_req_duration{phase:signin-password}","sign_in_duration"]){
+    const s=schoolSummary();s.metrics[metric].values["p(95)"]=1217.2911;
+    const result=inspectSchoolLoad(s,"custom_http_5xx_errors");
+    assert.equal(result.complete,true);assert.equal(result.pass,false);
+  }
+});
+test("missing phase evidence is incomplete rather than reconstructed",()=>{
+  const s=schoolSummary();delete s.metrics["http_req_duration{phase:signin-code}"];
+  const result=inspectSchoolLoad(s,"custom_http_5xx_errors");
+  assert.equal(result.complete,false);assert.equal(result.pass,false);assert.ok(result.missing.some(x=>x.includes("signin-code")));
+});
+for(const [field,value] of [["parentActors",259],["driverActors",39],["completedBurst",99],["completedBurst",101],["burstLastArrivalMs",60000]]){
+  test(`full school rejects ${field}=${value}`,()=>{
+    const s=schoolSummary();s.independentMeasured[field]=value;
+    assert.equal(inspectSchoolLoad(s,"custom_http_5xx_errors").pass,false);
+  });
+}
+test("iterations are not certified as successful sign-ins if any auth or business check failed",()=>{
+  for(const [metric,field] of [["sign_in_failures","count"],["checks","fails"]]){
+    const s=schoolSummary();s.metrics[metric].values[field]=1;
+    assert.equal(inspectSchoolLoad(s,"custom_http_5xx_errors").pass,false);
+  }
+});
+test("planned300 actors and plausible aggregate rate cannot replace actual steady counters",()=>{
+  const s=schoolSummary();delete s.independentMeasured;
+  const result=inspectSchoolLoad(s,"custom_http_5xx_errors");assert.equal(result.complete,false);assert.equal(result.pass,false);
 });

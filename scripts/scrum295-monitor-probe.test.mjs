@@ -19,6 +19,17 @@ test("blocks known live Railway backend even with remote override", () => {
   );
 });
 
+test("blocks the actual live Railway and Vercel targets even with disposable opt-in",()=>{
+  for(const host of ["wassel-production-a0724bec.up.railway.app","wassel-sooty.vercel.app"])
+    assert.throws(()=>validatedOrigin("https://"+host,true),/Refusing known live/);
+});
+test("allows safe Spring groups but rejects unknown public fields",async()=>{
+  const grouped=await checkTarget("http://localhost:8080","backend",async()=>reply(200,{status:"UP",groups:["liveness","readiness"]}));
+  assert.equal(grouped.up,true);
+  const leaking=await checkTarget("http://localhost:8080","backend",async()=>reply(200,{status:"UP",database:"private"}));
+  assert.equal(leaking.up,false);
+});
+
 test("blocks external host without explicit disposable-test opt-in", () => {
   assert.throws(() => validatedOrigin("https://test.example.org"), /require HTTPS/);
 });
@@ -91,4 +102,10 @@ test("invalid/missing expectations fail closed", () => {
     () => checkExpectation([{ kind: "backend", up: true }, { kind: "frontend", up: true }],
       { backend: "up" }), /Missing explicit/
   );
+});
+
+test("a leaking200 health response cannot count as proof of an expected outage",async()=>{
+  const backend=await checkTarget("http://localhost:8080","backend",async()=>reply(200,{status:"UP",details:{secret:"private"}}));
+  const result=checkExpectation([backend,{kind:"frontend",up:false}],{backend:"down",frontend:"down"});
+  assert.equal(result[0].contractValid,false);assert.equal(result[0].pass,false);
 });

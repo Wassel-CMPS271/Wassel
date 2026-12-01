@@ -4,10 +4,11 @@ import {spawn} from "node:child_process";
 import {existsSync,writeFileSync,readFileSync} from "node:fs";
 import {compose,docker,ownBackend,pause} from "./stack.mjs";
 const marker="candidate-load/loadtest/results/metrics-ready.json";
+assert.match(process.env.SCRUM295_CANDIDATE_SHA ?? "",/^[a-f0-9]{40}$/);
 assert.ok(!existsSync(marker),"Preserving an existing marker");
-const child=spawn("docker",[...compose,"exec","-T","mail-stub","node","/verification/verification/scrum295-post-h/metrics-api.mjs"],{stdio:"inherit"});
+const child=spawn("docker",[...compose,"exec","-T","-e","SCRUM295_CANDIDATE_SHA="+process.env.SCRUM295_CANDIDATE_SHA,"mail-stub","node","/verification/verification/scrum295-post-h/metrics-api.mjs"],{stdio:"inherit"});
 let childExit=null;const done=new Promise(resolve=>child.on("exit",code=>{childExit=code??1;resolve(childExit);}));
-const record={candidateSource:"e9de4167a5d669289461b5054b5f0a28f8238358",sourceWasNotPatched:true,externalMonitorVerified:false,events:[]};
+const record={candidateSource:process.env.SCRUM295_CANDIDATE_SHA,sourceWasNotPatched:true,externalMonitorVerified:false,events:[]};
 try {
   const deadline=Date.now()+120000;
   while(!existsSync(marker)){if(childExit!==null)throw new Error("HTTP client exited before restart phase");if(Date.now()>deadline)throw new Error("No ready marker from real authenticated HTTP checks");await pause(250);}
