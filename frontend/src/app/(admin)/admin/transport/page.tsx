@@ -8,30 +8,14 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { EARLIEST_DAY, getTransportOverview, type TransportOverview } from "@/lib/api/adminTransport";
+import { AdminCardSkeleton } from "@/components/admin/AdminCardSkeleton";
+import { failureOf, failureTexts, type Failure } from "@/components/admin/adminFailure";
 import { ApiError, ApiValidationError } from "@/lib/api/errors";
 import { colors, darkTheme, sizing, spacing } from "@/styles/tokens";
 import { formatDate, weekdayOf } from "./format";
 import { OverviewRunsList } from "./OverviewRunsList";
-import { TransportOverviewSkeleton } from "./TransportOverviewSkeleton";
 
-// Why a load failed, in the words the admin gets. Only the status decides, never the server's own text.
-type Failure = "signedOut" | "denied" | "busy" | "other";
-
-const FAILURE_TEXT: Record<Failure, string> = {
-  signedOut: "Your session has ended. Please sign in again.",
-  denied: "You don't have access to the transport overview.",
-  busy: "Too many requests. Wait a moment, then try again.",
-  other: "Couldn't load the transport overview. Please try again.",
-};
-
-function failureOf(error: unknown): Failure {
-  if (error instanceof ApiError) {
-    if (error.status === 401) return "signedOut";
-    if (error.status === 403) return "denied";
-    if (error.status === 429) return "busy";
-  }
-  return "other";
-}
+const FAILURE_TEXT = failureTexts("the transport overview");
 
 const minTarget: CSSProperties = { minHeight: sizing.tapTarget };
 const muted: CSSProperties = { color: darkTheme.text.secondary };
@@ -137,7 +121,7 @@ export default function TransportPage() {
         <span className="sr-only" role="status">
           {isLoading ? "Loading transport…" : ""}
         </span>
-        {isLoading && <TransportOverviewSkeleton />}
+        {isLoading && <AdminCardSkeleton />}
 
         {failure && (
           <div className="flex flex-col items-start" style={{ gap: spacing.sm }}>

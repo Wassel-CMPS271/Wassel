@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getParents, type Parent } from "@/lib/api/parents";
 import { getRouteAssignments, type RouteAssignment, type RouteAssignments } from "@/lib/api/routes";
@@ -1031,12 +1031,10 @@ it("ignores Escape on the best-route panel while a placement is in flight, same 
   post.resolve(jsonResponse(201, NORA_PLACEMENT));
   await waitFor(() => expect(within(row("Nora Fakhoury")).getByText(`Route: ${HAMRA_ROUTE.name}`)).toBeInTheDocument());
 
-  // Once it's settled, Escape closes the panel as usual. The row updates before the panel's in-flight flag clears
-  // (a finally, then an effect), so on a slow machine the first Escape can still be held off: keep pressing it until
-  // the panel goes, which is exactly "ignored while placing, honoured once settled".
-  const heading = screen.getByRole("heading", { name: "Best route for Nora Fakhoury" });
-  await waitFor(() => {
-    fireEvent.keyDown(heading, { key: "Escape" });
-    expect(screen.queryByRole("heading", { name: "Best route for Nora Fakhoury" })).not.toBeInTheDocument();
-  });
+  // The row updates before the panel reports "no longer placing" to its parent; let that effect run.
+  await act(async () => {});
+
+  // Once it's settled, Escape closes the panel as usual.
+  fireEvent.keyDown(screen.getByRole("heading", { name: "Best route for Nora Fakhoury" }), { key: "Escape" });
+  expect(screen.queryByRole("heading", { name: "Best route for Nora Fakhoury" })).not.toBeInTheDocument();
 });
