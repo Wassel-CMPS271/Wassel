@@ -231,7 +231,9 @@ describe("choosing the day", () => {
   it("holds the picker to the limits of the server: nothing before 2020, nothing after its today", async () => {
     render(<TransportPage />);
 
-    const day = await screen.findByLabelText("Day");
+    // The upper limit is the server's own today, so wait for the overview to arrive before reading it.
+    await screen.findByRole("table");
+    const day = screen.getByLabelText("Day");
     expect(day).toHaveAttribute("min", "2020-01-01");
     expect(day).toHaveAttribute("max", "2026-11-02");
   });
