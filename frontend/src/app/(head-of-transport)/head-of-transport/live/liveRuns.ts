@@ -1,10 +1,13 @@
-// The live control screen's view of today's active runs (SCRUM-274): GET /runs joined with
+// The live control screen's view of today's runs (SCRUM-274/SCRUM-301): GET /runs joined with
 // GET /runs/locations on run.id === location.runId. Pure, so the screen and its tests share it.
 //
 // Every field is the server's, as it came. The client never re-classifies freshness (status is the
 // server's LIVE / STALE / UNAVAILABLE until the next poll) and never decides lateness: the contract
 // forbids comparing plannedTime with the live estimate (docs/contracts/runs.md, "Planned and live are
-// different things"), so the two stay in separate fields.
+// different things"), so the two stay in separate fields. A NOT_STARTED run has no freshness, position,
+// stops or next stop at all (there is nothing to poll yet), so it always gets the same null-location shape
+// as an IN_PROGRESS run that /locations hasn't answered for yet; RunControlRow tells the two apart by
+// `run.state`, not by freshness.
 
 import type {
   BusPosition,
@@ -53,8 +56,9 @@ export interface NextStopView {
 
 export interface ActiveRunView {
   run: RunSummary;
-  // Null when the run is IN_PROGRESS in /runs but has no row in /locations yet (the two reads race, or
-  // /locations hasn't answered). The screen says "position unknown"; it is not UNAVAILABLE.
+  // Null when the run is NOT_STARTED (nothing to poll yet: the screen says "Not started", never "position
+  // unknown"), or when it's IN_PROGRESS but has no row in /locations yet (the two reads race, or
+  // /locations hasn't answered: the screen says "position unknown"). Neither is UNAVAILABLE.
   freshness: LocationStatus | null;
   // Set only when freshness is UNAVAILABLE.
   unavailableReason: UnavailableReason | null;
@@ -71,17 +75,20 @@ export interface ActiveRunView {
   serverLateFlag: null;
 }
 
-// The runs IN_PROGRESS in /runs, in its order (GET /routes order), each with its location row if any.
-// A location whose run isn't IN_PROGRESS in /runs (a run started or ended between the two reads) is
-// ignored until the next poll brings both in line. `locations` is null before /locations first answers.
-export function activeRunViews(
+// Today's runs that are NOT_STARTED or IN_PROGRESS (SCRUM-301), in /runs order (GET /routes order, each
+// route's morning run before its afternoon run). FINISHED runs are dropped: the live screen has nothing to
+// control on them. Only an IN_PROGRESS run is matched to a location row; a NOT_STARTED run never has one
+// to poll, so a stray row for it (the two reads raced, e.g. it started between them) is ignored the same
+// way a location for a FINISHED run is, until the next poll brings both in line. `locations` is null
+// before /locations first answers.
+export function liveRunViews(
   runs: readonly RunSummary[],
   locations: readonly RunLocation[] | null,
 ): ActiveRunView[] {
   const byRunId = new Map((locations ?? []).map((location) => [location.runId, location]));
   return runs
-    .filter((run) => run.state === "IN_PROGRESS")
-    .map((run) => toView(run, byRunId.get(run.id) ?? null));
+    .filter((run) => run.state === "NOT_STARTED" || run.state === "IN_PROGRESS")
+    .map((run) => toView(run, run.state === "IN_PROGRESS" ? byRunId.get(run.id) ?? null : null));
 }
 
 function toView(run: RunSummary, location: RunLocation | null): ActiveRunView {

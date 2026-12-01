@@ -4,6 +4,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { RunSummary } from "@/lib/api/runs";
+import { sizing } from "@/styles/tokens";
 import type { ActiveRunView } from "./liveRuns";
 import { RunControlRow } from "./RunControlRow";
 
@@ -203,5 +204,80 @@ describe("RunControlRow", () => {
     const { default: userEvent } = await import("@testing-library/user-event");
     await userEvent.click(screen.getByRole("button", { name: /Reassign driver/i }));
     expect(onReassign).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("RunControlRow: NOT_STARTED run (SCRUM-301)", () => {
+  function notStartedView(overrides: Partial<ActiveRunView> = {}): ActiveRunView {
+    return view({
+      run: run({ state: "NOT_STARTED", startedAt: null }),
+      freshness: null,
+      unavailableReason: null,
+      position: null,
+      remainingStops: null,
+      nextStop: null,
+      ...overrides,
+    });
+  }
+
+  it("shows 'Not started' instead of any freshness status", () => {
+    render(<RunControlRow view={notStartedView()} onReassign={vi.fn()} />);
+    expect(screen.getByText("Not started")).toBeInTheDocument();
+    expect(screen.queryByText("Live")).not.toBeInTheDocument();
+    expect(screen.queryByText("Position unknown")).not.toBeInTheDocument();
+  });
+
+  it("shows the roster count (5 students) instead of a progress count, no 'Picked up'/'Dropped off'", () => {
+    render(<RunControlRow view={notStartedView()} onReassign={vi.fn()} />);
+    expect(screen.getByText(/5 students/)).toBeInTheDocument();
+    expect(screen.queryByText(/Picked up/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Dropped off/)).not.toBeInTheDocument();
+  });
+
+  it("shows no stops, next-stop or GPS-estimate wording at all", () => {
+    render(<RunControlRow view={notStartedView()} onReassign={vi.fn()} />);
+    expect(screen.queryByText(/stops left/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Stops unknown")).not.toBeInTheDocument();
+    expect(screen.queryByText("All stops done")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Next stop/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Live estimate/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No live estimate/)).not.toBeInTheDocument();
+  });
+
+  it("shows no 'as of' wording even while positions aren't refreshing", () => {
+    render(
+      <RunControlRow
+        view={notStartedView()}
+        onReassign={vi.fn()}
+        positionsNotRefreshingSince={new Date("2026-11-16T05:20:00Z")}
+      />,
+    );
+    expect(screen.queryByText(/as of/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/not refreshing/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the Reassign driver button, with its tap-target height", () => {
+    render(<RunControlRow view={notStartedView()} onReassign={vi.fn()} />);
+    const button = screen.getByRole("button", { name: "Reassign driver for Hamra (morning)" });
+    expect(button).toHaveStyle({ minHeight: sizing.tapTarget });
+  });
+
+  it("calls onReassign from the row's button", async () => {
+    const onReassign = vi.fn();
+    render(<RunControlRow view={notStartedView()} onReassign={onReassign} />);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    await userEvent.click(screen.getByRole("button", { name: /Reassign driver/i }));
+    expect(onReassign).toHaveBeenCalledTimes(1);
+  });
+
+  it("never prints the word late", () => {
+    render(<RunControlRow view={notStartedView()} onReassign={vi.fn()} />);
+    expect(screen.queryByText(/late/i)).not.toBeInTheDocument();
+  });
+
+  it("the 'Not started' mark has its own shape, not color alone (an svg icon next to the label)", () => {
+    const { container } = render(<RunControlRow view={notStartedView()} onReassign={vi.fn()} />);
+    expect(screen.getByText("Not started").closest("span")?.querySelector("svg")).not.toBeNull();
+    expect(container).toBeTruthy();
   });
 });

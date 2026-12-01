@@ -2,10 +2,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { getRunLocations, reassignRun, getRunReassignments, type Reassignment } from "@/lib/api/runs";
 import { ApiError, ApiValidationError } from "@/lib/api/errors";
-import { activeRunViews, type ActiveRunView } from "@/app/(head-of-transport)/head-of-transport/live/liveRuns";
+import { liveRunViews, type ActiveRunView } from "@/app/(head-of-transport)/head-of-transport/live/liveRuns";
 import { RunControlRow } from "@/app/(head-of-transport)/head-of-transport/live/RunControlRow";
 import { controlRun as run, location } from "@/test-support/operationsContract";
-const views = activeRunViews;
+const views = liveRunViews;
 function answer(body: unknown, status = 200) { const fetcher = vi.fn().mockResolvedValue(Response.json(body, { status })); vi.stubGlobal("fetch", fetcher); return fetcher; }
 afterEach(() => vi.unstubAllGlobals());
 
