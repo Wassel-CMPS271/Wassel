@@ -28,7 +28,7 @@ The JSON examples live in [`samples/runs/`](samples/runs). They are the source o
 
 ## Conventions
 
-- Paths and roles are in the [endpoint table](#endpoints). Each endpoint needs the signed-in user (cookie session, `credentials: "include"`) with exactly that role. The admin has none of these.
+- Paths and roles are in the [endpoint table](#endpoints). Each endpoint needs the signed-in user (cookie session, `credentials: "include"`) with exactly that role. The admin has none of these; it reads one day of runs, read-only, through [admin-transport-overview.md](admin-transport-overview.md).
 - The school always comes from the session. It is never sent and never appears as `schoolId`.
 - Ids are UUIDs. **Dates** are `"YYYY-MM-DD"` and **times of day** are `"HH:mm"`, both **school-local**, no zone. **Moments** (`startedAt`, `endedAt`, `confirmation.at`) are ISO-8601 in UTC with a `Z`, like `createdAt` elsewhere.
 - **"Today" is the calendar date in `Asia/Beirut`**, decided by the server. Clients never send "today"; only the head of transportation may ask for another date.
@@ -184,7 +184,7 @@ The head of transportation's absence list is one endpoint for SCRUM-238 and SCRU
 ### Creating runs
 
 - Every route gets **one morning and one afternoon run** per date, except on a holiday or a weekend. A run is identified by route, date and direction; the same one is never created twice, however many people ask at once.
-- Runs are created when **today's** runs are asked for, by the driver or by the head of transportation. Asking for any other date only reads runs that already exist, so a past date shows what happened and a future date shows no runs. Nothing else creates a run.
+- Runs are created when **today's** runs are asked for, by the driver or by the head of transportation. Asking for any other date only reads runs that already exist, so a past date shows what happened and a future date shows no runs. Nothing else creates a run (the admin's read of a day never does).
 - The stops are the route's stops in the routing contract, in its **current** order, read each time, plus any student who has a confirmation on this run and has left the route (`removedFromRoute: true`, last). A student the head of transportation adds, removes or moves during the day changes the run at once, except one who is on the bus: see [Moving a student or changing the driver](#moving-a-student-or-changing-the-driver-during-a-run).
 - Stop order, arrival times and guardians come from **one read** of the route's students, so they cannot disagree with each other when the route is reordered while a request is being answered.
 - A route deleted during the day takes its runs with it: they are no longer listed, for that day or any other (see [Known limits](#known-limits)). A route **cannot be deleted while one of its runs is in progress today**: `DELETE /head-of-transport/routes/{id}` answers **409** and changes nothing, because the run would stay in progress with no driver able to end it, and its children would stay on a bus until the next day. End the run first, then delete.

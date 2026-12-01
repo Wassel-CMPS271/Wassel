@@ -15,7 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Manages a school's fleet of vehicles. Every method takes the school id explicitly and only
@@ -117,6 +119,20 @@ public class VehicleService {
 	@Transactional(readOnly = true)
 	public VehicleResponse getOwnedVehicle(UUID schoolId, UUID vehicleId) {
 		return toResponse(findOwned(schoolId, vehicleId));
+	}
+
+	/**
+	 * These vehicles of this school by id, in one read, for the routes module's list (one read, not one per route). An id
+	 * that is not this school's vehicle throws, like {@link #getOwnedVehicle}.
+	 */
+	@Transactional(readOnly = true)
+	public Map<UUID, VehicleResponse> getOwnedVehicles(UUID schoolId, Collection<UUID> vehicleIds) {
+		Map<UUID, VehicleResponse> found = vehicleRepository.findBySchoolIdAndIdIn(schoolId, vehicleIds).stream()
+				.collect(Collectors.toMap(Vehicle::getId, this::toResponse));
+		if (!found.keySet().containsAll(vehicleIds)) {
+			throw new VehicleNotFoundException(NOT_FOUND_MESSAGE);
+		}
+		return found;
 	}
 
 	private Vehicle findOwned(UUID schoolId, UUID vehicleId) {

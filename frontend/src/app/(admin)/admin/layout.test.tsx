@@ -1,0 +1,43 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import AdminLayout from "./layout";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }), usePathname: () => "/admin/transport" }));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function signedInAsAdmin() {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({ id: "a", email: "admin@example.invalid", role: "ADMIN", schoolId: "s" }),
+    })),
+  );
+}
+
+it("lists Transport first in the navigation and marks it current on its own path", async () => {
+  signedInAsAdmin();
+  render(<AdminLayout>x</AdminLayout>);
+
+  const nav = await screen.findByRole("navigation", { name: "Admin navigation" });
+  const links = nav.querySelectorAll("a");
+  expect(links[0]).toHaveTextContent("Transport");
+  expect(links[0]).toHaveAttribute("href", "/admin/transport");
+  expect(links[0]).toHaveAttribute("aria-current", "page");
+  expect(links[1]).not.toHaveAttribute("aria-current");
+});
+
+it("makes every admin navigation link at least the 44px tap size", async () => {
+  signedInAsAdmin();
+  render(<AdminLayout>x</AdminLayout>);
+
+  const nav = await screen.findByRole("navigation", { name: "Admin navigation" });
+  for (const link of Array.from(nav.querySelectorAll("a"))) {
+    expect(link).toHaveStyle({ minHeight: "44px" });
+  }
+});
