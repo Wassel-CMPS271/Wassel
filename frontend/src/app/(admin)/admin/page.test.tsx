@@ -9,3 +9,9 @@ it("has a home card that opens the transport overview", () => {
 
   expect(screen.getByRole("link", { name: /Open transport overview$/ })).toHaveAttribute("href", "/admin/transport");
 });
+
+it("has a home card that opens attendance and audit", () => {
+  render(<AdminHome />);
+
+  expect(screen.getByRole("link", { name: /Open attendance and audit$/ })).toHaveAttribute("href", "/admin/attendance");
+});

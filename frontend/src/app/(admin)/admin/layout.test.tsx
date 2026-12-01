@@ -32,6 +32,16 @@ it("lists Transport first in the navigation and marks it current on its own path
   expect(links[1]).not.toHaveAttribute("aria-current");
 });
 
+it("lists Attendance second in the navigation, linking to /admin/attendance", async () => {
+  signedInAsAdmin();
+  render(<AdminLayout>x</AdminLayout>);
+
+  const nav = await screen.findByRole("navigation", { name: "Admin navigation" });
+  const links = nav.querySelectorAll("a");
+  expect(links[1]).toHaveTextContent("Attendance");
+  expect(links[1]).toHaveAttribute("href", "/admin/attendance");
+});
+
 it("makes every admin navigation link at least the 44px tap size", async () => {
   signedInAsAdmin();
   render(<AdminLayout>x</AdminLayout>);

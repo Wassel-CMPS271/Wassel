@@ -3,7 +3,7 @@
 // place every API call goes through, so it's worth covering well.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { request } from "./client";
+import { request, requestFile } from "./client";
 import { ApiError, ApiValidationError } from "./errors";
 
 function mockFetchOnce(response: {
@@ -432,5 +432,118 @@ describe("request Retry-After (SCRUM-288)", () => {
     );
     expect(error.status).toBe(429);
     expect(error.retryAfterSeconds).toBeUndefined();
+  });
+});
+
+// Why requestFile() exists at all, and not a plain fetch in the caller: request() always calls
+// response.json() on a 2xx, which would throw on a CSV body; see the comment on requestFile() in client.ts.
+describe("requestFile", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function mockCsvResponse(disposition?: string) {
+    const headers = new Headers({ "Content-Type": "text/csv" });
+    if (disposition !== undefined) headers.set("Content-Disposition", disposition);
+    const fetcher = vi.fn().mockResolvedValue(new Response("date,runs\r\n2026-11-03,4\r\n", { status: 200, headers }));
+    vi.stubGlobal("fetch", fetcher);
+    return fetcher;
+  }
+
+  it("calls the backend's base URL with credentials and no body", async () => {
+    const fetcher = mockCsvResponse('attachment; filename="wassel-transport-2026-11-03_2026-11-05.csv"');
+
+    await requestFile("/api/head-of-transport/transport-totals/export?from=2026-11-03&to=2026-11-05");
+
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8080/api/head-of-transport/transport-totals/export?from=2026-11-03&to=2026-11-05",
+      { method: "GET", credentials: "include" },
+    );
+  });
+
+  it("resolves with the body as a Blob and the file name from Content-Disposition", async () => {
+    mockCsvResponse('attachment; filename="wassel-transport-2026-11-03_2026-11-05.csv"');
+
+    const { blob, fileName } = await requestFile("/api/x");
+
+    expect(blob).toBeInstanceOf(Blob);
+    expect(await blob.text()).toBe("date,runs\r\n2026-11-03,4\r\n");
+    expect(fileName).toBe("wassel-transport-2026-11-03_2026-11-05.csv");
+  });
+
+  it("reads the filename* form, percent-decoded", async () => {
+    mockCsvResponse("attachment; filename*=UTF-8''wassel-transport-2026-11-03_2026-11-05.csv");
+
+    const { fileName } = await requestFile("/api/x");
+
+    expect(fileName).toBe("wassel-transport-2026-11-03_2026-11-05.csv");
+  });
+
+  it("resolves with an undefined file name when Content-Disposition is missing", async () => {
+    mockCsvResponse();
+
+    const { fileName } = await requestFile("/api/x");
+
+    expect(fileName).toBeUndefined();
+  });
+
+  it.each([401, 403, 404, 429])("throws ApiError with the status for a %d answer", async (status) => {
+    const headers = new Headers({ "Retry-After": "30" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: "No." }), { status, headers })),
+    );
+
+    try {
+      await requestFile("/api/x");
+      expect.unreachable("expected requestFile() to throw");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as ApiError).status).toBe(status);
+      expect((error as ApiError).message).toBe("No.");
+    }
+  });
+
+  it("keeps the Retry-After seconds on a 429, the same mapping as request()", async () => {
+    const headers = new Headers({ "Retry-After": "30" });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({}), { status: 429, headers })));
+
+    const error = await requestFile("/api/x").then(
+      () => undefined as never,
+      (e: unknown) => e as ApiError,
+    );
+    expect(error.retryAfterSeconds).toBe(30);
+  });
+
+  it("throws ApiValidationError when the backend sends a field error map", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ errors: { to: "message" } }), { status: 400 })),
+    );
+
+    await expect(requestFile("/api/x")).rejects.toBeInstanceOf(ApiValidationError);
+  });
+
+  it("throws ApiError with a fallback message for an empty error body", async () => {
+    const fetcher = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      json: () => Promise.reject(new SyntaxError("Unexpected end of JSON input")),
+      headers: new Headers(),
+    });
+    vi.stubGlobal("fetch", fetcher);
+
+    try {
+      await requestFile("/api/x");
+      expect.unreachable("expected requestFile() to throw");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as ApiError).status).toBe(401);
+      expect((error as ApiError).message).toBe("Request failed");
+    }
+  });
+
+  it("rejects as a plain network failure when fetch itself fails", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+
+    await expect(requestFile("/api/x")).rejects.toThrow("Failed to fetch");
   });
 });
