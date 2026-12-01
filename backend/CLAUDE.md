@@ -550,7 +550,7 @@ that's the structure this codebase moved away from.
   between its reads: `findStops` is empty rather than throwing, because `runs` must not import `routes`' exceptions. Known limits: the estimate runs early (straight lines, no time at stops), a passed but
   unconfirmed stop still adds a leg, and per-stop lists and a delay value are left out (lateness is the inbox's, SCRUM-268).
 - `attendance` — the attendance history and the pickup/drop-off audit (SCRUM-265): `GET /api/parent/children/{studentId}/attendance`
-  and, for the head of transportation only, `GET /api/head-of-transport/attendance` (one row per student and run) and
+  and, for the head of transportation and the admin (read-only, same URLs, filters and limits, the school from the session; SCRUM-277), `GET /api/head-of-transport/attendance` (one row per student and run) and
   `.../attendance/audit` (one entry per stored confirmation). Shapes, rules and samples are in `docs/contracts/attendance.md`.
   Read-only, no migration: the audit is `run_confirmations` itself, which is append-only and keeps every status
   (`ConfirmationRepository.attendanceRows`/`auditRows` and their counts, native SQL over `runs` and `run_confirmations`,
@@ -731,8 +731,9 @@ that's the structure this codebase moved away from.
   one road-provider request per route with a seat (its cache serves known pairs), the other stops keep their order, no history
   of who paused whom, and going back to active leaves the student on no route.
 - `reports` — the head of transportation's transport totals and their CSV export over a date range (SCRUM-271):
-  `GET /api/head-of-transport/transport-totals?from=&to=` and `.../export`. Shapes and rules are in
-  `docs/contracts/transport-totals.md`. Stores nothing and nothing depends on it; `ReportService` reads three
+  `GET /api/head-of-transport/transport-totals?from=&to=` (head only) and `.../export` (head and admin, read-only, SCRUM-277:
+  the role is on each method of `HeadOfTransportReportController`, not the class, so widening one read cannot widen the other).
+  Shapes and rules are in `docs/contracts/transport-totals.md`. Stores nothing and nothing depends on it; `ReportService` reads three
   services, each one grouped query for the whole range (no per-day loop): `RunService.dailyTotals` (runs per date
   from `RunRepository.countByDate`, riders from `ConfirmationRepository.riderCountsByDate`),
   `AbsenceService.countAbsentStudentsByDate` and `StudentService.countOnRoutes`. A student's status on a run is their
