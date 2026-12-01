@@ -5,9 +5,13 @@
 The [completion follow-up](2026-12-01-final-follow-up.md) supersedes earlier
 remaining-action summaries: the native backend floor is now corrected to94.72%,
 16digest-verified daily artifacts have been recovered, and139/139 local verifier
-controls pass. Scoped current-source HTTP, burst and native coverage CI runs are
-recorded there after execution. Full school-load quota/performance and actual
-live monitor configuration remain acceptance blockers. **PR183 remains Draft.**
+controls pass. Actual current-source checks: **17/17 PostgreSQL criteria**, **10/10
+real HTTP checks**, native coverage rejection and ordinary push/PR Maven/frontend/
+browser CI pass. New100-sign-in run succeeds functionally but **fails1s latency**:
+password p95 **1003.06ms**, total **1024.07ms**, zero5xx. Full school-load quota/
+performance and actual live monitor configuration remain acceptance blockers.
+All results and digest-verified artifacts are linked in the follow-up.
+**PR183 remains Draft; SCRUM295 is not ready for Done.**
 
 ## 1 December 2026 — independent corrections and monitoring proof review
 

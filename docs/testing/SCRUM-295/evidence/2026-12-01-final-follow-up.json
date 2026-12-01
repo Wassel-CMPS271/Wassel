@@ -1,0 +1,544 @@
+{
+  "date": "2026-12-01",
+  "timezone": "Asia/Beirut",
+  "candidateSource": "a6a332d147508d828b18c181e6f055c0b196c98b",
+  "develop": "8b2ce62e8ee407983a7216573c516c182bcfdab0",
+  "localControls": {
+    "tests": 139,
+    "passed": 139,
+    "failed": 0,
+    "skipped": 0,
+    "general": 135,
+    "k6Adapter": 4
+  },
+  "metricsCriteria": {
+    "run": 46623330272,
+    "job": 142558486908,
+    "tests": 17,
+    "passed": 17,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "flywayMigrations": 18
+  },
+  "frontend": {
+    "pushJob": 142558487614,
+    "prJob": 142558520390,
+    "passed": 2192,
+    "expectedFailure": 1,
+    "preexistingSkips": 5,
+    "filesPassed": 134,
+    "lint": "PASS",
+    "build": "PASS"
+  },
+  "backend": {
+    "prJob": 142558520293,
+    "tests": 2062,
+    "failures": 0,
+    "errors": 0,
+    "preexistingSkips": 4,
+    "nativeGate": "PASS",
+    "floor": 94.72
+  },
+  "runtimeArtifacts": [
+    {
+      "artifactId": 15473018419,
+      "digest": "sha256:f4a2decdec426afd1a8e45ebf869f80857d909394f5742fabed808a60c8a9c78",
+      "verified": true,
+      "files": {
+        "candidate-environment.json": {
+          "mode": "metrics-http",
+          "candidateSource": "a6a332d147508d828b18c181e6f055c0b196c98b",
+          "loadSource": "a6a332d147508d828b18c181e6f055c0b196c98b",
+          "flywayVersion": "18",
+          "host": {
+            "platform": "linux",
+            "release": "7.0.0-1018-aws",
+            "cpus": 4,
+            "memoryBytes": 16463384576
+          },
+          "services": {
+            "backend": {
+              "nanoCpus": 1000000000,
+              "memoryBytes": 1073741824
+            },
+            "postgres": {
+              "nanoCpus": 1000000000,
+              "memoryBytes": 1073741824
+            },
+            "mail-stub": {
+              "nanoCpus": 250000000,
+              "memoryBytes": 134217728
+            }
+          },
+          "internalOnlyNetwork": true,
+          "mailDelayMillis": 800,
+          "noExternalMailOrRoadTraffic": true,
+          "emailCapOverrides": false,
+          "authDailyCap": 120,
+          "authDailyCapSource": "application.yml default; staging and container quota overrides rejected",
+          "dataset": {
+            "students": 1000,
+            "buses": 40,
+            "parents": 800,
+            "drivers": 40,
+            "routes": 40
+          },
+          "extraAdminFixture": true,
+          "loadScriptSha256": "79dd5d4667f2499f287906fe6cf4fc8a88c9f3e94c8f9e52711d3d608e8a709f",
+          "seedSha256": "5a5c4d9b18d2f9d139b1207cb598af772d2441d5c6907a79f67dd09957f57214"
+        },
+        "metrics-http-result.json": {
+          "candidateSource": "a6a332d147508d828b18c181e6f055c0b196c98b",
+          "sourceWasNotPatched": true,
+          "externalMonitorVerified": false,
+          "events": [
+            {
+              "action": "stop own backend",
+              "at": "2026-12-01T10:11:30.489Z"
+            },
+            {
+              "action": "restart own backend",
+              "at": "2026-12-01T10:11:34.048Z"
+            }
+          ],
+          "clientExit": 0,
+          "result": {
+            "candidateSource": "a6a332d147508d828b18c181e6f055c0b196c98b",
+            "scope": "Real HTTP with password and fake-provider-delivered2FA, private backend outage/recovery and metrics restart; no external monitor or frontend alert claim.",
+            "checks": [
+              {
+                "name": "Public health is minimal",
+                "pass": true,
+                "observation": {
+                  "at": "2026-12-01T10:11:25.793Z",
+                  "httpStatus": 200,
+                  "status": "UP",
+                  "keys": [
+                    "groups",
+                    "status"
+                  ]
+                }
+              },
+              {
+                "name": "No session is refused without metric fields",
+                "pass": true,
+                "status": 401
+              },
+              {
+                "name": "Real admin session receives canonical aggregate metrics",
+                "pass": true,
+                "status": 200,
+                "resetsOnRestart": true
+              },
+              {
+                "name": "Real head session is refused without metric fields",
+                "pass": true,
+                "status": 403
+              },
+              {
+                "name": "Real driver session is refused without metric fields",
+                "pass": true,
+                "status": 403
+              },
+              {
+                "name": "Real parent session is refused without metric fields",
+                "pass": true,
+                "status": 403
+              },
+              {
+                "name": "Actuator prefix lookalike 404 increments request count",
+                "pass": true,
+                "responseStatus": 404,
+                "expectedDelta": 1,
+                "actualDelta": 1
+              },
+              {
+                "name": "Two real invalid-password answers increment exact counters",
+                "pass": true,
+                "requestDelta": 2,
+                "failedSignInDelta": 2
+              },
+              {
+                "name": "Private backend outage and recovery are actually observed",
+                "pass": true,
+                "down": {
+                  "at": "2026-12-01T10:11:30.578Z",
+                  "networkFailure": true
+                },
+                "up": {
+                  "at": "2026-12-01T10:11:52.918Z",
+                  "httpStatus": 200,
+                  "status": "UP",
+                  "keys": [
+                    "groups",
+                    "status"
+                  ]
+                },
+                "observedDownToUpMillis": 22340,
+                "externalAlertObserved": false
+              },
+              {
+                "name": "Actual backend restart resets counters and preserves valid session",
+                "pass": true,
+                "newSince": "2026-12-01T10:11:47.308229481Z",
+                "zeroCounters": true,
+                "sameAuthenticatedCookieAccepted": true
+              }
+            ],
+            "externalMonitorVerified": false,
+            "frontendMonitorVerified": false,
+            "prefixObservation": {
+              "responseStatus": 404,
+              "expectedDelta": 1,
+              "actualDelta": 1
+            },
+            "beforeRestart": {
+              "since": "2026-12-01T10:11:17.681736806Z",
+              "resetsOnRestart": true,
+              "requests": {
+                "total": 11,
+                "serverErrors": 0,
+                "errorRate": 0,
+                "tooManyRequests": 0,
+                "p95Millis": 1241,
+                "latencySample": 11
+              },
+              "signIns": {
+                "failed": 2,
+                "lockouts": 0
+              },
+              "notifications": {
+                "sent": 0,
+                "failed": 0,
+                "successRate": null
+              }
+            },
+            "afterRestart": {
+              "since": "2026-12-01T10:11:47.308229481Z",
+              "resetsOnRestart": true,
+              "requests": {
+                "total": 0,
+                "serverErrors": 0,
+                "errorRate": null,
+                "tooManyRequests": 0,
+                "p95Millis": null,
+                "latencySample": 0
+              },
+              "signIns": {
+                "failed": 0,
+                "lockouts": 0
+              },
+              "notifications": {
+                "sent": 0,
+                "failed": 0,
+                "successRate": null
+              }
+            },
+            "passed": true
+          }
+        }
+      }
+    },
+    {
+      "artifactId": 15474571369,
+      "digest": "sha256:445719e6247ba8aa1da1e49cb4bb8c4bbf3b13c5985dca0ce808f31528f50b8f",
+      "verified": true,
+      "files": {
+        "candidate-environment.json": {
+          "mode": "burst",
+          "candidateSource": "a6a332d147508d828b18c181e6f055c0b196c98b",
+          "loadSource": "a6a332d147508d828b18c181e6f055c0b196c98b",
+          "flywayVersion": "18",
+          "host": {
+            "platform": "linux",
+            "release": "7.0.0-1020-azure",
+            "cpus": 4,
+            "memoryBytes": 16759435264
+          },
+          "services": {
+            "backend": {
+              "nanoCpus": 1000000000,
+              "memoryBytes": 1073741824
+            },
+            "postgres": {
+              "nanoCpus": 1000000000,
+              "memoryBytes": 1073741824
+            },
+            "mail-stub": {
+              "nanoCpus": 250000000,
+              "memoryBytes": 134217728
+            }
+          },
+          "internalOnlyNetwork": true,
+          "mailDelayMillis": 800,
+          "noExternalMailOrRoadTraffic": true,
+          "emailCapOverrides": false,
+          "authDailyCap": 120,
+          "authDailyCapSource": "application.yml default; staging and container quota overrides rejected",
+          "dataset": {
+            "students": 1000,
+            "buses": 40,
+            "parents": 800,
+            "drivers": 40,
+            "routes": 40
+          },
+          "extraAdminFixture": false,
+          "loadScriptSha256": "79dd5d4667f2499f287906fe6cf4fc8a88c9f3e94c8f9e52711d3d608e8a709f",
+          "seedSha256": "5a5c4d9b18d2f9d139b1207cb598af772d2441d5c6907a79f67dd09957f57214"
+        },
+        "posth-burst-result.json": {
+          "mode": "burst",
+          "candidateSource": "a6a332d147508d828b18c181e6f055c0b196c98b",
+          "nativeExit": 99,
+          "scope": "Additional 100/minute subcriterion on a fresh default-quota stack; not full300-user acceptance",
+          "authEmailRows": 100,
+          "checks": [
+            {
+              "name": "login answered 204",
+              "passes": 100,
+              "fails": 0
+            },
+            {
+              "name": "verify answered 200",
+              "passes": 100,
+              "fails": 0
+            }
+          ],
+          "nativeThresholds": {
+            "checks": {
+              "rate==1": {
+                "ok": true
+              }
+            },
+            "scrum295_burst_iterations": {
+              "count==100": {
+                "ok": true
+              }
+            },
+            "sign_in_failures": {
+              "count==0": {
+                "ok": true
+              }
+            },
+            "http_req_duration{phase:steady}": {
+              "p(95)<1000": {
+                "ok": true
+              }
+            },
+            "http_req_duration{phase:signin-password}": {
+              "p(95)<3000": {
+                "ok": true
+              },
+              "p(95)<1000": {
+                "ok": false
+              }
+            },
+            "scrum295_burst_start_elapsed_ms": {
+              "min>=0": {
+                "ok": true
+              },
+              "max<60000": {
+                "ok": true
+              }
+            },
+            "http_req_duration{phase:signin-code}": {
+              "p(95)<1000": {
+                "ok": true
+              }
+            },
+            "server_errors": {
+              "count==0": {
+                "ok": true
+              }
+            },
+            "sign_in_duration": {
+              "p(95)<3000": {
+                "ok": true
+              },
+              "p(95)<1000": {
+                "ok": false
+              }
+            },
+            "http_req_failed": {
+              "rate<0.001": {
+                "ok": true
+              }
+            }
+          },
+          "observed": {
+            "completedIterations": 100,
+            "elapsedMs": 60292,
+            "lastArrivalMs": 59400
+          },
+          "signInP95Millis": 1024.0659434499998,
+          "passwordP95Millis": 1003.0556792,
+          "codeP95Millis": 25.200154899999998,
+          "serverErrors": 0,
+          "failedSignIns": 0,
+          "subcriterionPassed": false
+        }
+      }
+    },
+    {
+      "artifactId": 15474921360,
+      "digest": "sha256:9af8de3d38ca9c3b646b9d06fd5492c4cf8b95a715ab943de73f1ece2f3c5047",
+      "verified": true,
+      "files": {
+        "current-backend-coverage-control.json": {
+          "kind": "backend",
+          "gateRejectedRegression": true,
+          "floor": 94.72,
+          "measured": 77.11160623860644,
+          "tests": 2062,
+          "skipped": 4,
+          "failures": 0,
+          "errors": 0,
+          "nativeExit": 1,
+          "sourceSha": "a6a332d147508d828b18c181e6f055c0b196c98b"
+        }
+      }
+    }
+  ],
+  "nativeCoverageControl": {
+    "status": "PASS",
+    "run": 46623372337,
+    "job": 142558626843,
+    "gateRejectedRegression": true,
+    "floor": 94.72,
+    "measured": 77.11160623860644,
+    "tests": 2062,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 4,
+    "nativeExit": 1,
+    "sourceSha": "a6a332d147508d828b18c181e6f055c0b196c98b"
+  },
+  "monitoring": {
+    "newExternalOutage": false,
+    "reviewedSource": "docs/quality/uptime-alert-proof-2026-12-01.md",
+    "realAlertReceipts": true,
+    "providerIncidentSeconds": 616,
+    "earlierFalseIncidentSeconds": 305,
+    "realTargetUrlAndMethodVerified": false,
+    "remainingOwner": "Mohamad/Hashem: exact live monitor URL, method, interval, contacts and history; resolve HEAD401/green status discrepancy"
+  },
+  "fullLoad": {
+    "executed": false,
+    "result": "BLOCKED",
+    "dailyEmailCap": 120,
+    "requiredFreshStackEmails": 400,
+    "quotasChanged": false,
+    "performanceThresholdsRelaxed": false
+  },
+  "draft": true,
+  "jiraStatusChanged": false,
+  "mergePerformed": false,
+  "workflows": [
+    {
+      "id": 46623372088,
+      "name": "SCRUM-295 isolated post-H and live metrics verification",
+      "event": "pull_request",
+      "conclusion": "failure",
+      "url": "https://github.com/Wassel-CMPS271/Wassel/actions/runs/46623372088"
+    },
+    {
+      "id": 46623371953,
+      "name": "SCRUM-295 isolated post-H and live metrics verification",
+      "event": "pull_request",
+      "conclusion": "success",
+      "url": "https://github.com/Wassel-CMPS271/Wassel/actions/runs/46623371953"
+    },
+    {
+      "id": 46623372337,
+      "name": "SCRUM-295 isolated post-H and live metrics verification",
+      "event": "pull_request",
+      "conclusion": "success",
+      "url": "https://github.com/Wassel-CMPS271/Wassel/actions/runs/46623372337"
+    },
+    {
+      "id": 46623341176,
+      "name": "SCRUM-295 independent audit self-tests",
+      "event": "pull_request",
+      "conclusion": "success",
+      "url": "https://github.com/Wassel-CMPS271/Wassel/actions/runs/46623341176"
+    },
+    {
+      "id": 46623340834,
+      "name": "Parent independent acceptance",
+      "event": "pull_request",
+      "conclusion": "skipped",
+      "url": "https://github.com/Wassel-CMPS271/Wassel/actions/runs/46623340834"
+    },
+    {
+      "id": 46623340920,
+      "name": "Independent integrated Driver E2E",
+      "event": "pull_request",
+      "conclusion": "success",
+      "url": "https://github.com/Wassel-CMPS271/Wassel/actions/runs/46623340920"
+    },
+    {
+      "id": 46623341027,
+      "name": "Independent address decisions and offline replay E2E",
+      "event": "pull_request",
+      "conclusion": "success",
+      "url": "https://github.com/Wassel-CMPS271/Wassel/actions/runs/46623341027"
+    },
+    {
+      "id": 46623340705,
+      "name": "Transport E2E",
+      "event": "pull_request",
+      "conclusion": "success",
+      "url": "https://github.com/Wassel-CMPS271/Wassel/actions/runs/46623340705"
+    },
+    {
+      "id": 46623341546,
+      "name": "Parent Inbox E2E",
+      "event": "pull_request",
+      "conclusion": "success",
+      "url": "https://github.com/Wassel-CMPS271/Wassel/actions/runs/46623341546"
+    },
+    {
+      "id": 46623340848,
+      "name": "Parent tracking E2E",
+      "event": "pull_request",
+      "conclusion": "success",
+      "url": "https://github.com/Wassel-CMPS271/Wassel/actions/runs/46623340848"
+    },
+    {
+      "id": 46623340948,
+      "name": "CI",
+      "event": "pull_request",
+      "conclusion": "success",
+      "url": "https://github.com/Wassel-CMPS271/Wassel/actions/runs/46623340948"
+    },
+    {
+      "id": 46623341494,
+      "name": "Parent and integrated driver UI E2E",
+      "event": "pull_request",
+      "conclusion": "success",
+      "url": "https://github.com/Wassel-CMPS271/Wassel/actions/runs/46623341494"
+    },
+    {
+      "id": 46623330272,
+      "name": "SCRUM-295 independent metrics and delivery",
+      "event": "push",
+      "conclusion": "success",
+      "url": "https://github.com/Wassel-CMPS271/Wassel/actions/runs/46623330272"
+    },
+    {
+      "id": 46623330369,
+      "name": "SCRUM-295 independent audit self-tests",
+      "event": "push",
+      "conclusion": "success",
+      "url": "https://github.com/Wassel-CMPS271/Wassel/actions/runs/46623330369"
+    },
+    {
+      "id": 46623330370,
+      "name": "CI",
+      "event": "push",
+      "conclusion": "success",
+      "url": "https://github.com/Wassel-CMPS271/Wassel/actions/runs/46623330370"
+    }
+  ]
+}
