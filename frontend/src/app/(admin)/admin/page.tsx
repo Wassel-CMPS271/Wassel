@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/Card";
-import { CalendarIcon, ClockIcon, MailIcon } from "@/components/ui/icons";
+import { CalendarIcon, ClockIcon, MailIcon, RouteIcon } from "@/components/ui/icons";
 import { colors, darkTheme, radius, spacing } from "@/styles/tokens";
 
 interface Feature {
@@ -13,6 +13,14 @@ interface Feature {
 }
 
 const FEATURES: Feature[] = [
+  {
+    title: "Transport today",
+    description:
+      "See every route's runs for a day and how many students were picked up, dropped off, not present or absent.",
+    href: "/admin/transport",
+    cta: "Open transport overview",
+    Icon: RouteIcon,
+  },
   {
     title: "School times",
     description:

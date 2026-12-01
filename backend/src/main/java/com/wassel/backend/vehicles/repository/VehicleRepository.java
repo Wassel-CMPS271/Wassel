@@ -20,6 +20,8 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
 
 	Optional<Vehicle> findBySchoolIdAndId(UUID schoolId, UUID id);
 
+	List<Vehicle> findBySchoolIdAndIdIn(UUID schoolId, Collection<UUID> ids);
+
 	/** The vehicle with its row locked until the transaction ends, for {@code VehicleService#setCapacity} (SCRUM-259). */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	Optional<Vehicle> findLockedBySchoolIdAndId(UUID schoolId, UUID id);

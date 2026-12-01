@@ -1,11 +1,14 @@
 package com.wassel.backend.reports.service;
 
 import com.wassel.backend.absences.service.AbsenceService;
+import com.wassel.backend.reports.dto.AdminTransportOverviewResponse;
 import com.wassel.backend.reports.dto.DayTotals;
+import com.wassel.backend.reports.dto.OverviewRunResponse;
 import com.wassel.backend.reports.dto.Totals;
 import com.wassel.backend.reports.dto.TransportTotalsResponse;
 import com.wassel.backend.reports.exception.InvalidTotalsRangeException;
 import com.wassel.backend.runs.dto.DailyRunTotals;
+import com.wassel.backend.runs.dto.RunsDayResponse;
 import com.wassel.backend.runs.service.RunService;
 import com.wassel.backend.students.service.StudentService;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +35,9 @@ public class ReportService {
 
 	/** The most dates one request may cover, both ends included. */
 	static final int MAX_DAYS = 62;
+
+	/** The earliest day the admin's overview answers for (SCRUM-276): before the product existed there is nothing to read. */
+	static final LocalDate OVERVIEW_EARLIEST = LocalDate.of(2020, 1, 1);
 
 	private static final String CSV_HEADER = "date,runs,runsFinished,pickedUp,droppedOff,notPresent,absent";
 
@@ -67,6 +73,27 @@ public class ReportService {
 					day.notPresent(), absent.getOrDefault(date, 0L)));
 		}
 		return new TransportTotalsResponse(start, end, studentService.countOnRoutes(schoolId), sum(days), days);
+	}
+
+	/**
+	 * One day for the admin (SCRUM-276): the rows from {@link RunService#runsOverview} (read-only) and the day's figures
+	 * from {@link #totals}, so they are the head's own numbers. Not {@code @Transactional}, like {@code totals}: the rows
+	 * and the figures are separate reads, so a tap between them can leave the two a moment apart (the contract's known
+	 * limit).
+	 */
+	public AdminTransportOverviewResponse overview(UUID schoolId, LocalDate date) {
+		LocalDate today = LocalDate.now(clock);
+		LocalDate day = date == null ? today : date;
+		if (day.isAfter(today)) {
+			throw new InvalidTotalsRangeException("date", "The date must not be after today");
+		}
+		if (day.isBefore(OVERVIEW_EARLIEST)) {
+			throw new InvalidTotalsRangeException("date", "The date must not be before " + OVERVIEW_EARLIEST);
+		}
+		RunsDayResponse runs = runService.runsOverview(schoolId, day);
+		TransportTotalsResponse totals = totals(schoolId, day, day);
+		return new AdminTransportOverviewResponse(day, runs.dayType(), totals.studentsOnRoutes(), totals.total(),
+				runs.runs().stream().map(OverviewRunResponse::of).toList());
 	}
 
 	/** The same totals as CSV: a header, a row per date and a final {@code TOTAL} row. Numbers and dates only. */

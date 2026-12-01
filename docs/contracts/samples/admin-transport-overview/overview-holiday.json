@@ -1,0 +1,14 @@
+{
+  "date": "2026-11-07",
+  "dayType": "HOLIDAY",
+  "studentsOnRoutes": 37,
+  "figures": {
+    "runs": 0,
+    "runsFinished": 0,
+    "pickedUp": 0,
+    "droppedOff": 0,
+    "notPresent": 0,
+    "absent": 0
+  },
+  "runs": []
+}
