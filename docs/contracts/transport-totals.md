@@ -6,7 +6,7 @@ Owner: Moustafa (SCRUM-271). It covers the stories "see how many students use tr
 
 ## Conventions
 
-- Cookie session, `credentials: "include"`. Both endpoints are for the signed-in **head of transportation**; the school comes from the session, never from the request.
+- Cookie session, `credentials: "include"`. The range read is for the signed-in **head of transportation** only. The export is for the head and the **administrator** (SCRUM-277): the same file, read-only, for the admin's own school. The school comes from the session, never from the request.
 - Dates are `"YYYY-MM-DD"`, the school's day in `Asia/Beirut` (the same days as the runs). Field names are camelCase.
 - Errors are the usual `ProblemDetail` (see [Errors](#errors)).
 - Samples are in [`samples/transport-totals/`](samples/transport-totals).
@@ -41,7 +41,7 @@ Each student counts **once a day** in `pickedUp`, `droppedOff`, `notPresent` and
 | Method | Path | Role | Success |
 |---|---|---|---|
 | GET | `/api/head-of-transport/transport-totals?from=&to=` | HEAD_OF_TRANSPORT | 200 `TransportTotals` |
-| GET | `/api/head-of-transport/transport-totals/export?from=&to=` | HEAD_OF_TRANSPORT | 200 `text/csv`, an attachment |
+| GET | `/api/head-of-transport/transport-totals/export?from=&to=` | HEAD_OF_TRANSPORT, ADMIN | 200 `text/csv`, an attachment |
 
 ## Rules
 
@@ -68,7 +68,7 @@ Each student counts **once a day** in `pickedUp`, `droppedOff`, `notPresent` and
 | Case | Status | Body |
 |---|---|---|
 | No session | 401 | empty |
-| Signed in with another role | 403 | `detail` |
+| Signed in with another role (for the admin: the range read only) | 403 | `detail` |
 | `to` before `from`, or more than 62 days | 400 | `errors: { to: message }` |
 | A date that does not parse | 400 | `detail: "Invalid request parameter"` |
 
@@ -77,7 +77,7 @@ Each student counts **once a day** in `pickedUp`, `droppedOff`, `notPresent` and
 - **Not a count of different students over a range.** `total` adds days up. Different students over a range is a new figure.
 - **Past rosters are not stored.** A run keeps no list of its students, so there is no "students on routes" for a past day; `studentsOnRoutes` is only the roster now.
 - **A student who is later removed from the route** still counts on the days they were on a run.
-- **No per-route or per-driver breakdown.** The admin reads one day of these figures through [admin-transport-overview.md](admin-transport-overview.md); there is still no admin range or export (SCRUM-277).
+- **No per-route or per-driver breakdown.** The admin reads one day of these figures through [admin-transport-overview.md](admin-transport-overview.md); the admin has the export (SCRUM-277) but still not the range read.
 
 ## Changing this contract
 

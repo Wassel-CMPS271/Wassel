@@ -15,7 +15,7 @@ The JSON examples live in [`samples/attendance/`](samples/attendance). They are 
 
 ## Conventions
 
-- Each endpoint needs the signed-in user (cookie session, `credentials: "include"`) with exactly the role in the [endpoint table](#endpoints). The admin has none of these: attendance belongs to the head of transportation, like every other operational read.
+- Each endpoint needs the signed-in user (cookie session, `credentials: "include"`) with exactly one of the roles in the [endpoint table](#endpoints). The admin may call the two head-of-transportation reads, and only those (SCRUM-277): the same URLs, filters, limits and answers, read-only, and the school is the admin's own, from the session. The admin has no other endpoint of this page: the parent's history is the parent's alone, and nothing here writes.
 - The school always comes from the session. It is never sent and never appears as `schoolId`.
 - Ids are UUIDs. **Dates** are `"YYYY-MM-DD"`, school-local (`Asia/Beirut`), no zone. **Moments** are ISO-8601 in UTC with a `Z`.
 - Errors are the usual `ProblemDetail` (see [Errors](#errors)).
@@ -25,8 +25,8 @@ The JSON examples live in [`samples/attendance/`](samples/attendance). They are 
 | Method | Path | Role | Query | Returns |
 |---|---|---|---|---|
 | GET | `/api/parent/children/{studentId}/attendance` | `PARENT` | `from`, `to` (required) | `ChildAttendance[]` |
-| GET | `/api/head-of-transport/attendance` | `HEAD_OF_TRANSPORT` | `from`, `to` (required); `studentId`, `routeId`, `page`, `size` (optional) | `AttendancePage` |
-| GET | `/api/head-of-transport/attendance/audit` | `HEAD_OF_TRANSPORT` | the same | `AuditPage` |
+| GET | `/api/head-of-transport/attendance` | `HEAD_OF_TRANSPORT`, `ADMIN` | `from`, `to` (required); `studentId`, `routeId`, `page`, `size` (optional) | `AttendancePage` |
+| GET | `/api/head-of-transport/attendance/audit` | `HEAD_OF_TRANSPORT`, `ADMIN` | the same | `AuditPage` |
 
 ## Shapes
 
