@@ -352,6 +352,33 @@ public class StudentService {
 		return studentRepository.countBySchoolIdAndRouteId(schoolId, routeId);
 	}
 
+	/**
+	 * How many students are on each of these routes, in one read, for the routes module's list. A route with none is
+	 * missing from the map; the count is {@link #countOnRoute}'s.
+	 */
+	@Transactional(readOnly = true)
+	public Map<UUID, Long> countsByRoute(UUID schoolId, Collection<UUID> routeIds) {
+		if (routeIds.isEmpty()) {
+			return Map.of();
+		}
+		return studentRepository.countByRoute(schoolId, routeIds).stream()
+				.collect(Collectors.toMap(StudentRepository.RouteCount::getRouteId, StudentRepository.RouteCount::getTotal));
+	}
+
+	/**
+	 * The ids of the students on each of these routes, in one read, for the runs module's day. No order; a route with
+	 * no student is missing from the map.
+	 */
+	@Transactional(readOnly = true)
+	public Map<UUID, List<UUID>> listIdsOnRoutes(UUID schoolId, Collection<UUID> routeIds) {
+		if (routeIds.isEmpty()) {
+			return Map.of();
+		}
+		return studentRepository.findMembersOfRoutes(schoolId, routeIds).stream()
+				.collect(Collectors.groupingBy(StudentRepository.RouteMember::getRouteId,
+						Collectors.mapping(StudentRepository.RouteMember::getStudentId, Collectors.toList())));
+	}
+
 	/** How many active students are on a route now, for the {@code reports} module's transport totals (SCRUM-271). */
 	@Transactional(readOnly = true)
 	public long countOnRoutes(UUID schoolId) {

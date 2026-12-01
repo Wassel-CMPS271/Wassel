@@ -1,5 +1,6 @@
 package com.wassel.backend.monitoring.config;
 
+import com.wassel.backend.monitoring.service.RequestLogContext;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -61,6 +62,11 @@ public class RequestLogFilter extends OncePerRequestFilter {
 		catch (ServletException | RuntimeException | Error escaped) {
 			log.error("Request failed with an exception that no handler took: {}", escaped.getClass().getName(), escaped);
 			throw escaped;
+		}
+		catch (IOException ioe) {
+			// Usually a client that went away mid-response: the status the response already holds is the real one.
+			status = response.getStatus();
+			throw ioe;
 		}
 		finally {
 			try {

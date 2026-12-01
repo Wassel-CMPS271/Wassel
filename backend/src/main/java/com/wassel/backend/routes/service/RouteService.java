@@ -121,13 +121,24 @@ public class RouteService {
 
 	private final Clock clock;
 
-	/** The school's routes, oldest first. */
+	/**
+	 * The school's routes, oldest first. Four reads however many routes there are (the routes, their vehicles, their
+	 * drivers and the student counts), not four per route (SCRUM-276).
+	 */
 	@Transactional(readOnly = true)
 	public List<RouteSummaryResponse> listRoutes(UUID schoolId) {
-		return routeRepository.findBySchoolIdOrderByCreatedAtAsc(schoolId).stream()
-				.map(route -> summaryOf(route, vehicleService.getOwnedVehicle(schoolId, route.getVehicleId()),
-						driverService.getOwnedDriver(schoolId, route.getDriverId())))
-				.toList();
+		List<Route> routes = routeRepository.findBySchoolIdOrderByCreatedAtAsc(schoolId);
+		if (routes.isEmpty()) {
+			return List.of();
+		}
+		Map<UUID, VehicleResponse> vehicles = vehicleService.getOwnedVehicles(schoolId,
+				routes.stream().map(Route::getVehicleId).collect(Collectors.toSet()));
+		Map<UUID, DriverResponse> drivers = driverService.getOwnedDrivers(schoolId,
+				routes.stream().map(Route::getDriverId).collect(Collectors.toSet()));
+		Map<UUID, Long> counts = studentService.countsByRoute(schoolId,
+				routes.stream().map(Route::getId).toList());
+		return routes.stream().map(route -> summaryOf(route, vehicles.get(route.getVehicleId()),
+				drivers.get(route.getDriverId()), counts.getOrDefault(route.getId(), 0L))).toList();
 	}
 
 	@Transactional(readOnly = true)
@@ -808,7 +819,11 @@ public class RouteService {
 	}
 
 	private RouteSummaryResponse summaryOf(Route route, VehicleResponse vehicle, DriverResponse driver) {
-		int studentCount = (int) studentService.countOnRoute(route.getSchoolId(), route.getId());
+		return summaryOf(route, vehicle, driver, studentService.countOnRoute(route.getSchoolId(), route.getId()));
+	}
+
+	private RouteSummaryResponse summaryOf(Route route, VehicleResponse vehicle, DriverResponse driver, long students) {
+		int studentCount = (int) students;
 		return new RouteSummaryResponse(route.getId(), route.getName(),
 				new RouteVehicleSummary(vehicle.id(), vehicle.plateNumber(), vehicle.capacity()),
 				new RouteDriverSummary(driver.id(), driver.firstName(), driver.lastName()),

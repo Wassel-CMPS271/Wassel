@@ -818,11 +818,30 @@ public class RunService {
 	 * Every run of the school on the date, without stops, routes in the order of {@code GET /routes} and each
 	 * route's morning run before its afternoon run. Today's runs are created first; any other date only reads.
 	 * {@code date} is null for today. {@code counts.absent} (SCRUM-260) needs the roster of every route that has a
-	 * run on the date, one read each, and one batched absence query over all of them — the same shape
-	 * {@link #todayRunStatus} uses for its own roster and absence reads.
+	 * run on the date, read for all of them at once, and one batched absence query over all of them — the same
+	 * shape {@link #todayRunStatus} uses for its own roster and absence reads.
 	 */
 	@Transactional
 	public RunsDayResponse runsDay(UUID schoolId, LocalDate date) {
+		return readDay(schoolId, date, true);
+	}
+
+	/**
+	 * The admin's read of a day (SCRUM-276): the same rows as {@link #runsDay}, from the same builder, but it never
+	 * creates a run. Today, a direction with no run yet is listed as {@code NOT_STARTED} with a {@code null} id (see
+	 * {@link #unopenedRow}); the {@code reports} module drops the id, which never leaves it. Any other day lists only
+	 * the runs that were made.
+	 */
+	@Transactional(readOnly = true)
+	public RunsDayResponse runsOverview(UUID schoolId, LocalDate date) {
+		return readDay(schoolId, date, false);
+	}
+
+	/**
+	 * What {@link #runsDay} and {@link #runsOverview} share: the day, its routes and, only when {@code createMissing}
+	 * and only for today, the runs made first.
+	 */
+	private RunsDayResponse readDay(UUID schoolId, LocalDate date, boolean createMissing) {
 		LocalDate today = LocalDate.now(clock);
 		LocalDate day = date == null ? today : date;
 		DayType dayType = dayTypeOf(schoolId, day);
@@ -830,22 +849,34 @@ public class RunService {
 		if (routes.isEmpty()) {
 			return new RunsDayResponse(day, dayType, List.of());
 		}
-		List<UUID> routeIds = routes.stream().map(RouteSummaryResponse::id).toList();
-		if (day.equals(today)) {
+		boolean isToday = day.equals(today);
+		if (createMissing && isToday) {
 			// shortcut: one insert per route, fine for a school's few dozen routes; batch them if that grows
-			routeIds.forEach(routeId -> runRepository.createMissing(schoolId, routeId, day));
+			routes.forEach(route -> runRepository.createMissing(schoolId, route.id(), day));
 		}
+		return buildDay(schoolId, day, dayType, routes, !createMissing && isToday);
+	}
+
+	/**
+	 * The rows of {@link #runsDay} and {@link #runsOverview}. {@code listUnopened} adds a {@code NOT_STARTED} row for a
+	 * direction with no run, which needs the roster of every route, not only of those with a run. Not annotated:
+	 * both callers' transactions carry it.
+	 */
+	private RunsDayResponse buildDay(UUID schoolId, LocalDate day, DayType dayType, List<RouteSummaryResponse> routes,
+			boolean listUnopened) {
+		List<UUID> routeIds = routes.stream().map(RouteSummaryResponse::id).toList();
 		Map<UUID, Map<RunDirection, Run>> runs = runsOf(schoolId, day, routeIds);
 		Map<UUID, List<Confirmation>> confirmed = confirmationsOf(schoolId,
 				runs.values().stream().flatMap(ofRoute -> ofRoute.values().stream()).toList());
 		// A confirmed student who has left the route stays on its run (contract), so they count as one of its students.
 		Map<UUID, UUID> routeOfStudent = studentService.findRouteIds(schoolId, confirmed.values().stream()
 				.flatMap(List::stream).map(Confirmation::getStudentId).collect(Collectors.toSet()));
-		// Only routes with a run today need their roster. One batched absence query over all of them, not one per
-		// route: a removed-but-confirmed student never needs checking here, since they always have a confirmation
-		// (that's why appendRemoved keeps them), so they can never count as "absent and no confirmation" anyway.
-		Map<UUID, List<UUID>> rosters = runs.keySet().stream().collect(Collectors.toMap(Function.identity(),
-				routeId -> studentService.listOnRoute(schoolId, routeId).stream().map(StudentResponse::id).toList()));
+		// Only routes with a run need their roster (every route when unopened ones are listed), read for all of them at
+		// once. One batched absence query over all of them, not one per route: a removed-but-confirmed student never
+		// needs checking here, since they always have a confirmation (that's why appendRemoved keeps them), so they can
+		// never count as "absent and no confirmation" anyway.
+		Map<UUID, List<UUID>> rosters = studentService.listIdsOnRoutes(schoolId,
+				listUnopened ? routeIds : runs.keySet());
 		Set<UUID> absentToday = absenceService.absentStudentIds(schoolId,
 				rosters.values().stream().flatMap(List::stream).collect(Collectors.toSet()), day);
 		SchoolTimesResponse times = schoolSettingsService.getTimes(schoolId);
@@ -856,6 +887,10 @@ public class RunService {
 			List<UUID> roster = rosters.getOrDefault(route.id(), List.of());
 			for (RunDirection direction : RunDirection.values()) {
 				Run run = ofRoute.get(direction);
+				if (run == null && listUnopened) {
+					int absent = (int) roster.stream().filter(absentToday::contains).count();
+					result.add(unopenedRow(day, direction, schoolTimeOf(direction, dayType, times), route, absent));
+				}
 				if (run != null) {
 					Map<UUID, Confirmation> latest = latestOf(confirmed.getOrDefault(run.getId(), List.of()));
 					long left = latest.keySet().stream().filter(id -> !route.id().equals(routeOfStudent.get(id))).count();
@@ -868,6 +903,18 @@ public class RunService {
 			}
 		}
 		return new RunsDayResponse(day, dayType, result);
+	}
+
+	/**
+	 * The row of a direction no run exists for yet: {@code NOT_STARTED}, never started or ended, nobody
+	 * confirmed. Its {@code id} is {@code null} (the run does not exist), so it is only for {@link #runsOverview}, whose
+	 * caller never sends an id out.
+	 */
+	private static RunResponse unopenedRow(LocalDate day, RunDirection direction, LocalTime schoolTime,
+			RouteSummaryResponse route, int absent) {
+		return new RunResponse(null, day, direction, RunState.NOT_STARTED, schoolTime, null, null,
+				new RunRouteResponse(route.id(), route.name()), route.vehicle(), route.driver(),
+				new RunCountsResponse(route.studentCount(), absent, 0, 0, 0), false, null);
 	}
 
 	/**

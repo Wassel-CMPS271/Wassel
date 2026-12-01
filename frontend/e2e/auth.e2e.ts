@@ -42,6 +42,14 @@ test("a Parent cannot open the Admin home after authentication", async ({ page }
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/parent$/);
   expect((await page.request.get("/api/admin/school-settings/times")).status()).toBe(403);
+  // SCRUM-276
+  await page.goto("/admin/transport");
+  await expect(page).toHaveURL(/\/parent$/);
+  expect((await page.request.get("/api/admin/transport-overview")).status()).toBe(403);
+});
+
+test("the admin transport overview needs a session", async ({ request }) => {
+  expect((await request.get("/api/admin/transport-overview")).status()).toBe(401);
 });
 
 test("five incorrect passwords lock the account and reject a subsequent correct password", async ({ page }) => {

@@ -1,4 +1,4 @@
-package com.wassel.backend.monitoring.config;
+package com.wassel.backend.monitoring.service;
 
 import org.slf4j.MDC;
 
@@ -21,12 +21,12 @@ public final class RequestLogContext {
 	}
 
 	/** Starts a request: from now on every line written on this thread carries the ID. */
-	static void begin(String requestId) {
+	public static void begin(String requestId) {
 		MDC.put(REQUEST_ID, requestId);
 	}
 
 	/** Ends a request: removes exactly our keys (never {@code MDC.clear()}), so nothing leaks to the next request. */
-	static void clear() {
+	public static void clear() {
 		MDC.remove(REQUEST_ID);
 		MDC.remove(USER_ID);
 		MDC.remove(USER_ROLES);

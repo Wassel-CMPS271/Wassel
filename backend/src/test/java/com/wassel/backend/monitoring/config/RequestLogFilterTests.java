@@ -6,6 +6,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.ThrowableProxy;
 import ch.qos.logback.core.read.ListAppender;
 import com.wassel.backend.common.exception.GlobalExceptionHandler;
+import com.wassel.backend.monitoring.service.RequestLogContext;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletResponse;
@@ -221,6 +222,19 @@ class RequestLogFilterTests {
 
 		assertTrue(events.list.stream().noneMatch(e -> e.getLevel() == Level.ERROR));
 		assertEquals(1, requestLines().size());
+	}
+
+	@Test
+	void anIoExceptionAfterTheStatusWasSetLogsThatStatusNotA500() {
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/routes");
+
+		assertThrows(IOException.class, () -> filter.doFilter(request, new MockHttpServletResponse(), (req, res) -> {
+			((HttpServletResponse) res).setStatus(200);
+			throw new IOException("client went away");
+		}));
+
+		assertTrue(requestLines().get(0).getFormattedMessage().matches("GET /api/routes 200 \\d+ms"),
+				requestLines().get(0).getFormattedMessage());
 	}
 
 	@Test

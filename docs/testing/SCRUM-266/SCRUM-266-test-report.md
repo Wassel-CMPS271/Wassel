@@ -22,7 +22,7 @@ Written by Hashem, the independent tester of Moustafa's SCRUM-267, 268, 269 and 
 |---|---|---|---|---|
 | 267 parent inbox | In Review | yes (#146) | `ParentInboxCriteriaTests` (25) | 25 pass |
 | 269 address requests | In Review | yes (#145) | `AddressRequestCriteriaTests` (27), `AddressRequestGeocodingCriteriaTests` (4) | 31 pass |
-| 271 transport totals and export | In Review | yes (#152) | `TransportTotalsCriteriaTests` (19) | 18 pass, 1 behind `known-bug.SCRUM-271-empty-date` (BUG-1) |
+| 271 transport totals and export | In Review | yes (#152) | `TransportTotalsCriteriaTests` (19) | 18 pass, 1 behind `known-bug.SCRUM-271-empty-date` (BUG-1; resolved by contract in SCRUM-276, now runs in CI) |
 | 268 preferences | To Do | **no**, PR #158 on #153 (both open) | `NotificationPreferencesCriteriaTests` (14) | skipped on `develop`; on the scratch merge 13 pass, 1 behind `known-bug.SCRUM-268-coercion` (BUG-2), which fails when switched on |
 | 268 late alerts | To Do | no | `LateAlertCriteriaTests` (18) | skipped on `develop`; on the scratch merge 18 pass |
 

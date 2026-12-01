@@ -56,6 +56,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -65,6 +66,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Translates exceptions thrown from controllers into RFC 9457 problem responses.
@@ -417,6 +419,19 @@ public class GlobalExceptionHandler {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
 	}
 
+	// A path that exists called with a method it does not serve (a POST to a read-only endpoint): a client mistake, 405
+	// with the Allow header, not an unexpected failure with a stack trace in the log (SCRUM-276).
+	@ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+	public ProblemDetail handleMethodNotSupported(HttpRequestMethodNotSupportedException ex,
+			HttpServletResponse response) {
+		logRejected(ex);
+		if (ex.getSupportedHttpMethods() != null && !ex.getSupportedHttpMethods().isEmpty()) {
+			response.setHeader(HttpHeaders.ALLOW, ex.getSupportedHttpMethods().stream().map(Object::toString)
+					.collect(Collectors.joining(", ")));
+		}
+		return ProblemDetail.forStatusAndDetail(HttpStatus.METHOD_NOT_ALLOWED, "Method not allowed");
+	}
+
 	// A signed-in caller asking for a path nobody serves (a typo, or an actuator endpoint that is not exposed) is a
 	// 404, not an unexpected failure with a stack trace in the log.
 	@ExceptionHandler(NoResourceFoundException.class)
@@ -507,8 +522,10 @@ public class GlobalExceptionHandler {
 		return problem;
 	}
 
-	// WARN, message only: the client sent something we refuse, which is expected traffic, not a fault.
+	// WARN, the exception class only: the client sent something we refuse, which is expected traffic, not a fault.
+	// The message is left out on purpose: many are built from the request's own data (a student's name and the
+	// guardian's phone, an email, a plate), and these lines go to the hosted logs. The request line has the status.
 	private static void logRejected(Exception ex) {
-		log.warn("Request rejected: {}: {}", ex.getClass().getSimpleName(), ex.getMessage());
+		log.warn("Request rejected: {}", ex.getClass().getSimpleName());
 	}
 }

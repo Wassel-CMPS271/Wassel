@@ -25,7 +25,7 @@ curl -i -X POST https://wassel-production-a0724bec.up.railway.app/api/auth/login
 
 Expect: `HTTP/2 401` and a header `x-request-id` with the same ID.
 
-In Railway, open the backend service's logs and search `@http.request.id:<the ID>`. Expect two lines: a WARN `Request rejected: InvalidCredentialsException: ...` and an INFO `POST /api/auth/login 401 <n>ms`, both with the same ID, and no email, password or code in either.
+In Railway, open the backend service's logs and search `@http.request.id:<the ID>`. Expect two lines: a WARN `Request rejected: InvalidCredentialsException` and an INFO `POST /api/auth/login 401 <n>ms`, both with the same ID, and no email, password or code in either.
 
 Show the lines are there without personal data. Mention the other searches: `@log.level:ERROR`, `@http.response.status_code:500`.
 

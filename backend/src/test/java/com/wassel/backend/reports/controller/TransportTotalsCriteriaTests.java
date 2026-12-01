@@ -7,7 +7,6 @@ import com.wassel.backend.students.entity.Student;
 import com.wassel.backend.students.entity.StudentStatus;
 import com.wassel.backend.users.entity.Role;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -438,19 +437,14 @@ class TransportTotalsCriteriaTests extends RunCriteriaSupport {
 	}
 
 	/**
-	 * An empty value ("?from=") is not a date, so the contract's "a date that is not YYYY-MM-DD is 400" covers it. The
-	 * contract does not say whether an empty value counts as "omitted" (today), so this asks for the contract's wording.
-	 *
-	 * <p>KNOWN FINDING (SCRUM-266-bugs.md BUG-1): today an empty value is read as omitted and answers 200. Kept as a test
-	 * behind a switch, not weakened. Run with {@code -Dknown-bug.SCRUM-271-empty-date=true}; delete the annotation once
-	 * the answer is 400 or the contract says an empty value means omitted.
+	 * Contract "The range": an empty value ("?from=") counts as not given, as everywhere in the API. This was the known
+	 * finding BUG-1 of SCRUM-266 until SCRUM-276 settled it by writing the contract down, so it now runs in CI.
 	 */
 	@Test
-	@EnabledIfSystemProperty(named = "known-bug.SCRUM-271-empty-date", matches = "true",
-			disabledReason = "KNOWN FINDING in SCRUM-271 (SCRUM-266-bugs.md BUG-1). Run with -Dknown-bug.SCRUM-271-empty-date=true")
-	void anEmptyDateIs400LikeAnyOtherMalformedDate() throws Exception {
-		assertEquals(400, totals("", null).getStatus());
-		assertEquals(400, totals(null, "").getStatus());
+	void anEmptyDateCountsAsNotGiven() throws Exception {
+		String today = WEDNESDAY.toString();
+		assertEquals(today, JsonPath.read(okTotals("", null), "$.from"));
+		assertEquals(today, JsonPath.read(okTotals(null, ""), "$.to"));
 	}
 
 	// ---------------------------------------------------------------- the export

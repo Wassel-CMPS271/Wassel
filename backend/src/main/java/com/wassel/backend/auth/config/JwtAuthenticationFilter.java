@@ -1,7 +1,7 @@
 package com.wassel.backend.auth.config;
 
 import com.wassel.backend.auth.service.JwtService;
-import com.wassel.backend.monitoring.config.RequestLogContext;
+import com.wassel.backend.monitoring.service.RequestLogContext;
 import com.wassel.backend.users.entity.User;
 import com.wassel.backend.users.service.UserService;
 import jakarta.servlet.FilterChain;

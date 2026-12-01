@@ -711,7 +711,7 @@ that's the structure this codebase moved away from.
   (`since`, `resetsOnRestart`). No admin page yet (a stretch of the ticket). Tests: `OperationalMetricsTests`,
   `RequestMetricsFilterTests`, `AdminMetricsControllerTests` (roles and a scripted run), and a row in `RoleAccessMatrixTests`.
   **Request log (SCRUM-305):** `config/RequestLogFilter` (`HIGHEST_PRECEDENCE + 5`, outside the metrics filter and Spring Security) gives every
-  request an ID (rules and fields: README "Logs") and writes one INFO line per request; `RequestLogContext` owns the MDC keys
+  request an ID (rules and fields: README "Logs") and writes one INFO line per request; `service/RequestLogContext` (in the service layer so other modules reach it the usual way) owns the MDC keys
   (`http.request.id`, `user.id`, `user.roles`) with `begin`/`clear`, so a new key is cleared with the others (never `MDC.clear()`);
   `JwtAuthenticationFilter` adds the user through `RequestLogContext.signedIn` (an id and a role, never an email). `ActuatorPaths` is the one
   "is this actuator" rule shared with `RequestMetricsFilter`. `X-Request-Id` is in the CORS exposed headers, not the allowed ones. An exception that
@@ -750,6 +750,21 @@ that's the structure this codebase moved away from.
   (zeros), the range is at most 62 days (400 on `to`), and the CSV is built from the same `TransportTotalsResponse`
   as the JSON with a final `TOTAL` row, so the two cannot disagree. The absence query counts by an integer offset
   from `from`, not `generate_series` over dates (that returns timestamps and would depend on the session time zone).
+  Admin overview (SCRUM-276): `GET /api/admin/transport-overview?date=` (ADMIN, `AdminTransportOverviewController`,
+  rules in `docs/contracts/admin-transport-overview.md`), one day: the day type, one row per route and direction,
+  `studentsOnRoutes` and `figures`, which is `ReportService.totals` for that one day, so it is the head's own number (each
+  student once a day, not the sum of the rows). `ReportService.overview` rejects a date after today or before `OVERVIEW_EARLIEST` (2020-01-01) (400 on `date`, through
+  `InvalidTotalsRangeException`) and takes the rows from `RunService.runsOverview`. That method is **read-only and never
+  creates a run**: it shares one private builder (`buildDay`, through `readDay`) with the head's `runsDay`, which still creates today's runs
+  first. For **today only** a direction with no run yet is listed as `NOT_STARTED` (null `RunResponse.id`; `reports` maps
+  to `OverviewRunResponse`, which has no id, date or location sharing, so the null never leaves); a past day lists only the
+  runs that exist. The read is a fixed number of statements however many routes there are: `RouteService.listRoutes` reads the vehicles, drivers
+  and student counts of all routes at once (`getOwnedVehicles`, `getOwnedDrivers`, `StudentService.countsByRoute`), and `buildDay`
+  reads every roster in one query (`listIdsOnRoutes`); the head's `GET /routes` and `GET /runs` use the same two, and
+  `AdminTransportOverviewTests.theNumberOfStatementsDoesNotGrowWithTheNumberOfRoutes` fails if a per-route read comes back. A wrong HTTP
+  method on any endpoint is a 405 with `Allow` (`GlobalExceptionHandler`), not a 500. Known limits are in the contract (a route deleted
+  during the day counts in `figures` but is not listed; rows and figures are separate reads). Tests: `AdminTransportOverviewTests`
+  (real driver, parent and head endpoints; head parity, totals parity, no write, past/future/holiday, cross-school, sample keys).
 
 ## Where things go
 
@@ -892,9 +907,8 @@ context (if "too many clients" appears, see the SCRUM-236 note above). The two 2
 (or with `-Dpending.SCRUM-268=true`, which on plain `develop` makes them fail, to show they can); if only some of the five are there
 (a class renamed before the merge) the gate throws and both suites fail loudly instead of skipping for ever (`Scrum268GateTests`). The late job has no HTTP trigger, so they call
 its `raise()` through the application context by name, and a missing class, bean or method fails the test instead of skipping it.
-When #158 merges, delete `Scrum268Gate`, `Scrum268GateTests` and the `@EnabledIf` line in both classes, and check that both report `Skipped: 0`. Two known findings stay as tests behind
-`-Dknown-bug.SCRUM-268-coercion=true` (wrong-typed preference values are accepted) and `-Dknown-bug.SCRUM-271-empty-date=true` (an
-empty `?from=` counts as omitted). Run one with `sh ./mvnw test -Dtest=<Class>`. Report and bugs: `docs/testing/SCRUM-266/`.
+When #158 merges, delete `Scrum268Gate`, `Scrum268GateTests` and the `@EnabledIf` line in both classes, and check that both report `Skipped: 0`. One known finding stays as a test behind
+`-Dknown-bug.SCRUM-268-coercion=true` (wrong-typed preference values are accepted); the other (an empty `?from=` counts as omitted) was settled by the contract in SCRUM-276 and `TransportTotalsCriteriaTests.anEmptyDateCountsAsNotGiven` runs in CI. Run one with `sh ./mvnw test -Dtest=<Class>`. Report and bugs: `docs/testing/SCRUM-266/`.
 
 **Independent tests of the notification delivery (SCRUM-283, for Moustafa's S4-12 suite)**: the author's suites are
 `NotificationDeliveryTests`, `NotificationDeliveryCapTests` (`inbox/service`), `NotificationDeliveryJobTests` (`inbox/config`) and
