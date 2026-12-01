@@ -29,7 +29,7 @@ In Railway, open the backend service's logs and search `@http.request.id:<the ID
 
 Show the lines are there without personal data. Mention the other searches: `@log.level:ERROR`, `@http.response.status_code:500`.
 
-If it fails: if Railway's edge replaced the ID, use the `x-request-id` the response returned. If the search finds nothing, search `@log.level:WARN` and read the ID off the newest line. Backup: the local-run screenshot `2026-11-30-local-signin-401-request-id.jpg` and the production screenshot added after the merge.
+If it fails: if Railway's edge replaced the ID, use the `x-request-id` the response returned. If the search finds nothing, search `@log.level:WARN` and read the ID off the newest line. Backup: the local-run screenshot `2026-12-01-local-signin-401-request-id.jpg` and the production screenshot added after the merge.
 
 ## 2. The same request in Grafana (staging)
 
@@ -37,7 +37,7 @@ Send the same `curl` to the staging backend (`http://localhost:8080/api/auth/log
 
 Say plainly: Grafana and Loki are the staging stack only; production logs are in Railway.
 
-If it fails: skip this step and say so. Typical cause on Fedora (SELinux): Loki and Promtail exit with "config does not exist" because the `ops/` bind mounts are not labelled. Add `:z` to those two mounts in `docker-compose.staging.yml` for your run (do not commit it), or start the stack with `--security-opt label=disable`. Backup: `2026-11-30-grafana-request-id.jpg`.
+If it fails: skip this step and say so. Typical cause on Fedora (SELinux): Loki and Promtail exit with "config does not exist" because the `ops/` bind mounts are not labelled. Add `:z` to those two mounts in `docker-compose.staging.yml` for your run (do not commit it), or start the stack with `--security-opt label=disable`. Backup: `2026-12-01-grafana-request-id.jpg`.
 
 ## 3. Uptime monitoring
 
@@ -53,10 +53,10 @@ If it fails: show the local run. Backups: `2026-11-30-admin-metrics.jpg` and, fo
 
 ## Backup screenshots (`docs/quality/demo-screenshots/`)
 
-All taken on 2026-11-30 from a local run of this branch (real PostgreSQL, the packaged jar), not from production:
+All taken from a local run of this branch (real PostgreSQL, the packaged jar), not from production. The sign-in and Grafana ones were retaken on 2026-12-01 after review changed the WARN line to the exception class only; the others are from 2026-11-30:
 
-- `2026-11-30-local-signin-401-request-id.jpg`: step 1 locally. The `curl -i` answer and the two log lines it produced, copied from the terminal into a page and captured.
-- `2026-11-30-grafana-request-id.jpg`: step 2, the staging Grafana Explore search.
+- `2026-12-01-local-signin-401-request-id.jpg`: step 1 locally. A composed text image, not a raw capture: the `curl -i` answer and the two log lines it produced, copied from the terminal into a page and captured.
+- `2026-12-01-grafana-request-id.jpg`: step 2, the staging Grafana Explore search.
 - `2026-11-30-uptime-status-page.jpg`: step 3, the public status page.
 - `2026-11-30-admin-metrics.jpg`: step 4, `/api/admin/metrics` after a real admin sign-in.
 - `2026-11-30-browser-reads-request-id.jpg`: a throwaway page on `localhost:3115`, a different origin from the backend (`localhost:8091`), reading `X-Request-Id` with `fetch`. It is not the app: it shows the header is exposed to browsers across origins.
