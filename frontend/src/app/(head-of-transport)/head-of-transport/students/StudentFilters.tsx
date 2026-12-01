@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import type { RouteAssignments } from "@/lib/api/routes";
 import { STUDENT_STATUS_LABELS, type StudentStatus } from "@/lib/api/students";
-import { colors, darkTheme, radius, spacing, typography } from "@/styles/tokens";
+import { colors, darkTheme, radius, sizing, spacing, typography } from "@/styles/tokens";
 
 export type StatusFilterValue = StudentStatus | "all";
 // "all" (no filter), "none" (students on no route), or a route's id.
@@ -213,6 +213,7 @@ export function StudentFilters({
             variant={status === option.value ? "primary" : "ghost"}
             aria-pressed={status === option.value}
             onClick={() => onStatusChange(option.value)}
+            style={{ minHeight: sizing.tapTarget }}
           >
             {option.label}
           </Button>
