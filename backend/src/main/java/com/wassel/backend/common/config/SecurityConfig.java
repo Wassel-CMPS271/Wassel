@@ -68,8 +68,9 @@ public class SecurityConfig {
 		config.setAllowedOrigins(allowedOrigins);
 		config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 		config.setAllowedHeaders(List.of("Content-Type"));
-		// Without this a browser calling the backend directly (local development) cannot read how long to wait.
-		config.setExposedHeaders(List.of("Retry-After"));
+		// Without this a browser calling the backend directly (local development) cannot read how long to wait, or the
+		// request ID to quote when something fails (SCRUM-305).
+		config.setExposedHeaders(List.of("Retry-After", "X-Request-Id"));
 		config.setAllowCredentials(true);
 
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

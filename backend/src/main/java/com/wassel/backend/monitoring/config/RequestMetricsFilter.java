@@ -37,9 +37,7 @@ public class RequestMetricsFilter extends OncePerRequestFilter {
 
 	@Override
 	protected boolean shouldNotFilter(HttpServletRequest request) {
-		String path = pathOf(request);
-		// The actuator tree itself, not any path that merely begins with the same letters.
-		return "/actuator".equals(path) || path.startsWith("/actuator/") || METRICS_PATH.equals(path);
+		return ActuatorPaths.isActuator(request) || METRICS_PATH.equals(pathOf(request));
 	}
 
 	@Override

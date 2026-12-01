@@ -50,6 +50,6 @@ public class AdminSeeder implements ApplicationRunner {
 			return;
 		}
 		userService.createUser(email, password, Role.ADMIN, schoolId);
-		log.info("Seeded admin account {}", email.trim());
+		log.info("Seeded the admin account from ADMIN_EMAIL");
 	}
 }

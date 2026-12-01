@@ -2,6 +2,11 @@ spring:
   application:
     name: wassel-backend
 
+  autoconfigure:
+    # Sign-in is the JWT cookie only (JwtAuthenticationFilter). Without this, Boot creates an unused in-memory user
+    # and prints "Using generated security password" at every start (SCRUM-305).
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}

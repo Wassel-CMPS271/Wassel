@@ -215,7 +215,7 @@ public class RouteService {
 				schedule(studentService.listOnRoute(schoolId, route.getId()),
 						schoolSettingsService.getTimes(schoolId).arrivalTime());
 			} catch (RuntimeException e) {
-				log.warn("Could not warm travel times for route {}: {}", route.getId(), e.getMessage(), e);
+				log.warn("Could not warm travel times for route {}: {}", route.getId(), e.getClass().getSimpleName());
 			}
 		}
 	}

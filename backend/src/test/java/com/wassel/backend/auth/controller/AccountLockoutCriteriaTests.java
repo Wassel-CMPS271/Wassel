@@ -98,7 +98,10 @@ class AccountLockoutCriteriaTests {
 	}
 
 	private MvcResult login(String email, String password) throws Exception {
-		return mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+		// A fixed request ID on every call: the response now carries X-Request-Id (SCRUM-305), which is a new value per
+		// request otherwise, and the header comparison below must still be exact.
+		return mockMvc.perform(post("/api/auth/login").header("X-Request-Id", "lockout-compare-0001")
+				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, password))).andReturn();
 	}
 
