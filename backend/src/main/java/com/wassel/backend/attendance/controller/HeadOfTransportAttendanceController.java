@@ -19,17 +19,20 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** The school's attendance rows and pickup/drop-off audit for the head of transportation. The school comes from the signed-in user. */
+/**
+ * The school's attendance rows and pickup/drop-off audit, for the head of transportation and (read-only, same URLs,
+ * same filters and limits) the admin. The school comes from the signed-in user, never from the request.
+ */
 @RestController
 @RequestMapping("/api/head-of-transport/attendance")
-@PreAuthorize("hasRole('HEAD_OF_TRANSPORT')")
+@PreAuthorize("hasAnyRole('HEAD_OF_TRANSPORT', 'ADMIN')")
 @RequiredArgsConstructor
 public class HeadOfTransportAttendanceController {
 
 	private final AttendanceService attendanceService;
 
 	@GetMapping
-	public AttendancePageResponse<AttendanceRowResponse> attendance(@AuthenticationPrincipal User head,
+	public AttendancePageResponse<AttendanceRowResponse> attendance(@AuthenticationPrincipal User caller,
 			HttpServletRequest request,
 			@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
 			@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -37,11 +40,11 @@ public class HeadOfTransportAttendanceController {
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "" + AttendanceService.DEFAULT_SIZE) int size) {
 		requireSingleValued(request);
-		return attendanceService.attendance(schoolIdOf(head), from, to, studentId, routeId, page, size);
+		return attendanceService.attendance(schoolIdOf(caller), from, to, studentId, routeId, page, size);
 	}
 
 	@GetMapping("/audit")
-	public AttendancePageResponse<AuditEntryResponse> audit(@AuthenticationPrincipal User head,
+	public AttendancePageResponse<AuditEntryResponse> audit(@AuthenticationPrincipal User caller,
 			HttpServletRequest request,
 			@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
 			@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -49,17 +52,17 @@ public class HeadOfTransportAttendanceController {
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "" + AttendanceService.DEFAULT_SIZE) int size) {
 		requireSingleValued(request);
-		return attendanceService.audit(schoolIdOf(head), from, to, studentId, routeId, page, size);
+		return attendanceService.audit(schoolIdOf(caller), from, to, studentId, routeId, page, size);
 	}
 
 	private static void requireSingleValued(HttpServletRequest request) {
 		SingleValuedParameters.require(request, "from", "to", "studentId", "routeId", "page", "size");
 	}
 
-	private UUID schoolIdOf(User head) {
-		if (head == null) {
-			throw new AccessDeniedException("No authenticated head of transportation");
+	private UUID schoolIdOf(User caller) {
+		if (caller == null) {
+			throw new AccessDeniedException("No authenticated user");
 		}
-		return head.getSchoolId();
+		return caller.getSchoolId();
 	}
 }

@@ -47,6 +47,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
  * SCRUM-265: the attendance history and pickup/drop-off audit (docs/contracts/attendance.md). Real app and PostgreSQL:
@@ -240,6 +242,44 @@ class AttendanceHistoryTests extends RunCriteriaSupport {
 		UUID foreign = aStudent("Stranger", aParent());
 		assertEquals(400, childHistory(foreign, "from=2026-11-04&to=2026-11-03").getStatus());
 		assertEquals(404, childHistory(foreign, RANGE).getStatus());
+	}
+
+	// ---------------------------------------------------------------- the admin reads the same two URLs (SCRUM-277)
+
+	@Test
+	void theAdminGetsTheSameRowsAndAuditAsTheHeadOfTheirSchoolAndNothingOfAnother() throws Exception {
+		Bus bus = aBus("Hamra morning run");
+		onRoute(bus, child);
+		tap(bus, MONDAY, "MORNING", LocalTime.of(7, 0), child, "PICKED_UP");
+		RequestPostProcessor admin = as(Role.ADMIN, UUID.randomUUID());
+		RequestPostProcessor adminOfAnotherSchool = as(Role.ADMIN, UUID.randomUUID(), UUID.randomUUID());
+
+		for (String path : List.of(HEAD, AUDIT)) {
+			String ofHead = ok(fetch(path, RANGE, head()));
+			assertEquals(1, (int) JsonPath.read(ofHead, "$.total"), path);
+			assertEquals(ofHead, ok(fetch(path, RANGE, admin)), path + ": same body as the head's");
+			assertEquals(0, (int) JsonPath.read(ok(fetch(path, RANGE, adminOfAnotherSchool)), "$.total"),
+					path + ": another school's admin sees nothing of this one");
+			// the school comes from the session, a schoolId in the query changes nothing
+			assertEquals(0, (int) JsonPath.read(
+					ok(fetch(path, RANGE + "&schoolId=" + school, adminOfAnotherSchool)), "$.total"), path);
+			// the same validation as for the head
+			assertEquals(400, fetch(path, "from=2026-11-04&to=2026-11-03", admin).getStatus(), path);
+			assertEquals(400, fetch(path, "to=2026-11-04", admin).getStatus(), path);
+			assertEquals(401, send(get(path + "?" + RANGE)).getStatus(), path);
+		}
+	}
+
+	@Test
+	void theAdminStillCannotReadTheParentsHistoryOrWriteAnything() throws Exception {
+		RequestPostProcessor admin = as(Role.ADMIN, UUID.randomUUID());
+		assertEquals(403, fetch("/api/parent/children/" + child + "/attendance", RANGE, admin).getStatus());
+		for (String path : List.of(HEAD, AUDIT)) {
+			for (var write : List.of(post(path), put(path), patch(path), delete(path))) {
+				int status = send(write.with(admin)).getStatus();
+				assertTrue(status == 405 || status == 403, path + " " + write + " -> " + status);
+			}
+		}
 	}
 
 	// ---------------------------------------------------------------- what the driver recorded

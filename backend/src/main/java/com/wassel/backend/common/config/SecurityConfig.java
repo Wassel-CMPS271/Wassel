@@ -46,7 +46,7 @@ public class SecurityConfig {
 						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 						// The host's health check and uptime monitors have no session. Nothing else is open: the only
 						// actuator endpoint exposed over HTTP is health (management.endpoints.web.exposure.include).
-						// HEAD too: some monitors probe with it, and it would otherwise answer 401 (SCRUM-305).
+						// HEAD too: UptimeRobot's free plan checks with HEAD (SCRUM-304 saw a 401 and a false incident).
 						.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
 						.requestMatchers(HttpMethod.HEAD, "/actuator/health").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/2fa/verify",
