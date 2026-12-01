@@ -14,11 +14,24 @@ on:
         type: string
         required: true
         default: '8b2ce62e8ee407983a7216573c516c182bcfdab0'
+      scope:
+        description: 'Isolated runtime scope; full keeps the capacity preflight'
+        type: choice
+        options: [metrics-http, burst, full, all]
+        default: metrics-http
+      run_backend_measurement:
+        description: 'Also repeat the gated connection-pool experiment'
+        type: boolean
+        default: false
+      run_coverage_control:
+        description: 'Also prove native backend coverage rejection on this source'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   evidence-parser-controls:
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.number == 183 && github.event.label.name == 'scrum295-approved-replay')
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.number == 183 && contains(fromJSON('["scrum295-approved-replay","scrum295-burst-verification","scrum295-metrics-verification","scrum295-backend-coverage-control"]'), github.event.label.name))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -31,24 +44,18 @@ jobs:
       - run: node --test verification/scrum295-post-h/pool-measurements.test.mjs
 
   isolated-candidate-runtime:
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.number == 183 && github.event.label.name == 'scrum295-approved-replay')
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.number == 183 && contains(fromJSON('["scrum295-approved-replay","scrum295-burst-verification","scrum295-metrics-verification"]'), github.event.label.name))
     name: Isolated ${{ matrix.mode }} candidate verification
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - mode: full
-            project: scrum295-posth-full
-          - mode: burst
-            project: scrum295-posth-burst
-          - mode: metrics-http
-            project: scrum295-metrics-http
+        mode: ${{ fromJSON((inputs.scope == 'all' || github.event.label.name == 'scrum295-approved-replay') && '["full","burst","metrics-http"]' || (inputs.scope == 'full' && '["full"]' || ((inputs.scope == 'burst' || github.event.label.name == 'scrum295-burst-verification') && '["burst"]' || '["metrics-http"]'))) }}
     env:
       SCRUM295_MODE: ${{ matrix.mode }}
       SCRUM295_CANDIDATE_SHA: ${{ inputs.candidate_sha || github.event.pull_request.head.sha }}
-      SCRUM295_LOAD_PROJECT: ${{ matrix.project }}-${{ github.run_id }}
+      SCRUM295_LOAD_PROJECT: scrum295-${{ matrix.mode == 'full' && 'posth-full' || (matrix.mode == 'burst' && 'posth-burst' || 'metrics-http') }}-${{ github.run_id }}
       SCRUM295_CANDIDATE_BACKEND: ${{ github.workspace }}/candidate-backend/backend
       SCRUM295_VERIFIER_ROOT: ${{ github.workspace }}
       DURATION: 10m
@@ -111,7 +118,7 @@ jobs:
         run: docker compose -p "$SCRUM295_LOAD_PROJECT" -f candidate-load/loadtest/docker-compose.yml -f verification/scrum295/docker-isolated.yml -f verification/scrum295-post-h/candidate.yml down -v
 
   post-h-full-backend:
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.number == 183 && github.event.label.name == 'scrum295-approved-replay')
+    if: (github.event_name == 'workflow_dispatch' && inputs.run_backend_measurement) || (github.event.pull_request.number == 183 && github.event.label.name == 'scrum295-approved-replay')
     name: Unchanged SCRUM-289 full Maven and enabled pool measurement
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -158,3 +165,50 @@ jobs:
           retention-days: 7
 # Native failures remain red. No teammate source is patched, no caps are raised,
 # and no logs containing test credentials, codes, cookies or mail are uploaded.
+
+  backend-coverage-control:
+    if: (github.event_name == 'workflow_dispatch' && inputs.run_coverage_control) || (github.event.pull_request.number == 183 && github.event.label.name == 'scrum295-backend-coverage-control')
+    name: Native backend coverage rejection on current source
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERIFIED_SOURCE: ${{ inputs.candidate_sha || github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.candidate_sha || github.event.pull_request.head.sha }}
+          path: candidate-coverage
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: candidate-coverage/backend/pom.xml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify source and add only an uncovered probe to the disposable checkout
+        run: |
+          node -e "require('node:assert/strict').match(process.env.VERIFIED_SOURCE, /^[a-f0-9]{40}$/)"
+          test "$(git -C candidate-coverage rev-parse HEAD)" = "$VERIFIED_SOURCE"
+          node verification/scrum295/add-coverage-probe.mjs backend candidate-coverage/backend
+      - name: Run all functional tests and the raised native coverage gate
+        working-directory: candidate-coverage/backend
+        run: |
+          set +e
+          sh ./mvnw -B verify > "$GITHUB_WORKSPACE/backend-coverage-probe.log" 2>&1
+          probe_exit=$?
+          set -e
+          echo "$probe_exit" > "$GITHUB_WORKSPACE/backend-coverage-exit.txt"
+      - name: Require native coverage rejection with zero functional failures
+        run: node scripts/scrum295-coverage-probe-result.mjs backend candidate-coverage/backend backend-coverage-probe.log backend-coverage-exit.txt tmp/current-backend-coverage-control.json "$VERIFIED_SOURCE"
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('tmp/current-backend-coverage-control.json') != ''
+        with:
+          name: scrum295-current-backend-coverage-control
+          path: tmp/current-backend-coverage-control.json
+          retention-days: 7

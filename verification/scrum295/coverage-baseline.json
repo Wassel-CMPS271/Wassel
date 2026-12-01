@@ -1,0 +1,5 @@
+{
+  "date": "2026-11-22",
+  "backend": { "metric": "LINE", "covered": 3331, "total": 3444, "baseline": 96.72, "lockedFloor": 94.72 },
+  "frontend": { "metric": "lines", "covered": 3763, "total": 4248, "baseline": 88.58, "lockedFloor": 86.6 }
+}

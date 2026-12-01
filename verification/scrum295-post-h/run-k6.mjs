@@ -4,9 +4,17 @@ import {spawnSync} from "node:child_process";
 import {readFileSync,writeFileSync} from "node:fs";
 import {compose,sql} from "./stack.mjs";
 import {inspectSchoolLoad} from "../../scripts/scrum295-load-audit.mjs";
+import {assessLoadBudget} from "../../scripts/scrum295-load-budget.mjs";
 const mode=process.env.SCRUM295_MODE;
 assert.ok(["full","burst"].includes(mode));
 assert.match(process.env.SCRUM295_CANDIDATE_SHA ?? "",/^[a-f0-9]{40}$/);
+const environment=JSON.parse(readFileSync("tmp/candidate-environment.json","utf8"));
+assert.equal(environment.candidateSource,process.env.SCRUM295_CANDIDATE_SHA);
+const preflight=assessLoadBudget({mode,dailyCap:environment.authDailyCap,usedEmails:Number(sql("SELECT count(*) FROM auth_emails"))});
+if(preflight.result==="BLOCKED") {
+  writeFileSync("tmp/posth-"+mode+"-result.json",JSON.stringify({mode,candidateSource:process.env.SCRUM295_CANDIDATE_SHA,result:"BLOCKED",nativeExit:null,loadExecuted:false,preflight},null,2)+"\n");
+  console.error(JSON.stringify(preflight));process.exit(2);
+}
 const run=spawnSync("docker",[...compose,"run","--rm","--no-deps","k6","run","/work/scrum295-entry.js"],{stdio:"inherit",timeout:25*60*1000});
 const nativeExit=run.status ?? 1;
 const evidence={mode,candidateSource:process.env.SCRUM295_CANDIDATE_SHA,nativeExit,scope:mode==="full"?"Original business callbacks plus independent pacing/strict thresholds; default quotas, no quota override":"Additional 100/minute subcriterion on a fresh default-quota stack; not full300-user acceptance"};

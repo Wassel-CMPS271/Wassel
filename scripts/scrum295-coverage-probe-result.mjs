@@ -5,6 +5,7 @@ import { resolve, dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { jacocoPercent, vitestPercent } from "./scrum295-coverage-audit.mjs";
 import { summarizeJUnit } from "./scrum295-junit-summary.mjs";
+import { execFileSync } from "node:child_process";
 export function verifyNativeCoverageFailure(kind, record) {
   assert.ok(["backend","frontend"].includes(kind), "unknown coverage kind");
   assert.ok(Number.isInteger(record.exitCode) && record.exitCode !== 0, "native command must fail");
@@ -21,8 +22,11 @@ export function verifyNativeCoverageFailure(kind, record) {
   return { kind, gateRejectedRegression:true, floor:record.floor, measured:record.measured, tests:record.tests, skipped:record.skipped ?? 0, failures:0, errors:0, nativeExit:record.exitCode };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const [kind,project,logFile,exitFile,output]=process.argv.slice(2);
-  if (!output || process.argv.length !== 7) throw new Error("Expected kind, disposable project, native log, exit-code file, output JSON");
+  const [kind,project,logFile,exitFile,output,expectedSource]=process.argv.slice(2);
+  if (!output || ![7,8].includes(process.argv.length)) throw new Error("Expected kind, disposable project, native log, exit-code file, output JSON and optional expected source");
+  const source=execFileSync("git",["-C",project,"rev-parse","HEAD"],{encoding:"utf8"}).trim();
+  assert.match(source,/^[a-f0-9]{40}$/);
+  if(expectedSource)assert.equal(source,expectedSource,"Coverage evidence must match the selected candidate");
   let record={ log:readFileSync(logFile,"utf8"), exitCode:Number(readFileSync(exitFile,"utf8").trim()) };
   if (kind === "backend") {
     const floors=[...readFileSync(resolve(project,"pom.xml"),"utf8").matchAll(/<minimum>([0-9.]+)<\/minimum>/g)];
@@ -38,7 +42,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     record={...record,floor:Number(floor[1]),measured:vitestPercent(JSON.parse(readFileSync(resolve(project,"coverage/coverage-summary.json"),"utf8")),"lines"),tests:report.numTotalTests,failures:report.numFailedTests,errors:report.numRuntimeErrorTestSuites ?? 0,skipped:report.numPendingTests};
   }
   const result=verifyNativeCoverageFailure(kind,record);
-  result.sourceSha="e9de4167a5d669289461b5054b5f0a28f8238358";
+  result.sourceSha=source;
   mkdirSync(dirname(output),{recursive:true}); writeFileSync(output,JSON.stringify(result,null,2)+"\n");
   console.log(JSON.stringify(result));
 }

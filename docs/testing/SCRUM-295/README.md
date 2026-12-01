@@ -1,5 +1,14 @@
 # SCRUM-295 — independent Sprint 5 verification
 
+## Latest continuation — 1 December 2026
+
+The [completion follow-up](2026-12-01-final-follow-up.md) supersedes earlier
+remaining-action summaries: the native backend floor is now corrected to94.72%,
+16digest-verified daily artifacts have been recovered, and139/139 local verifier
+controls pass. Scoped current-source HTTP, burst and native coverage CI runs are
+recorded there after execution. Full school-load quota/performance and actual
+live monitor configuration remain acceptance blockers. **PR183 remains Draft.**
+
 ## 1 December 2026 — independent corrections and monitoring proof review
 
 Merged accepted develop **8b2ce62** in **785f97f**. Completed health-contract reconciliation with stronger privacy/negative controls, precise coverage-floor correction tests, and strict load-audit/pacing/measurement preparations. **127/127 lightweight controls pass (123 general +4 ESM adapter controls), zero failures/skips.** No new load, burst, deployment or outage was run. Current-source17-criterion metrics and ordinary CI remain automatic; historical/heavy experiments are explicit, with every original failure gate preserved.

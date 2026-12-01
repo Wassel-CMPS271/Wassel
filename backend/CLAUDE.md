@@ -863,7 +863,7 @@ anymore: don't add it back, and don't add a test that depends on a table or colu
 HTML report to `backend/target/site/jacoco/index.html` at the `verify` phase, so `./mvnw verify` produces it (plain
 `test` does not). CI uploads the folder as the `backend-coverage` artifact and prints the number in the job summary.
 **Floor (SCRUM-292):** the `check` execution of the same plugin fails `verify` when line coverage of the whole
-backend is under 94.7% (two points below the 96.72% of 2026-11-22). The floor is never lowered; if a change drops
+backend is under 94.72% (two points below the 96.72% of 2026-11-22; precision corrected by SCRUM-295). The floor is never lowered; if a change drops
 coverage, add tests. Definitions and daily readings are in `docs/quality/`.
 
 **Independent tests of Moustafa's Sprint 3 work (SCRUM-236, by Hashem)**, written from the tickets and `docs/contracts/runs.md`,

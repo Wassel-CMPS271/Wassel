@@ -6,6 +6,7 @@ import {resolve} from "node:path";
 import {createHash} from "node:crypto";
 import {cpus,totalmem,platform,release} from "node:os";
 import {compose,project,docker,sql,ownBackend,pause,ready} from "./stack.mjs";
+import {configuredAuthDailyCap} from "../../scripts/scrum295-load-budget.mjs";
 const mode=process.env.SCRUM295_MODE;
 assert.ok(["full","burst","metrics-http"].includes(mode));
 const source=execFileSync("git",["-C","candidate-backend","rev-parse","HEAD"],{encoding:"utf8"}).trim();
@@ -46,7 +47,8 @@ const version=sql("SELECT version FROM flyway_schema_history WHERE success ORDER
 assert.equal(version,"18");
 if(mode!=="metrics-http") assert.equal(sql("SELECT count(*) FROM auth_emails"),"0");
 const hash=file=>createHash("sha256").update(readFileSync(file)).digest("hex");
-const record={mode,candidateSource:source,loadSource:expected,flywayVersion:version,host:{platform:platform(),release:release(),cpus:cpus().length,memoryBytes:totalmem()},services,internalOnlyNetwork:true,mailDelayMillis:800,noExternalMailOrRoadTraffic:true,emailCapOverrides:false,authDailyCap:120,dataset:{students:1000,buses:40,parents:800,drivers:40,routes:40},extraAdminFixture:mode==="metrics-http",loadScriptSha256:hash("candidate-load/loadtest/load.js"),seedSha256:hash("candidate-load/loadtest/seed.sql")};
+const authDailyCap=configuredAuthDailyCap(readFileSync("candidate-backend/backend/src/main/resources/application.yml","utf8"),readFileSync("candidate-backend/backend/src/main/resources/application-staging.yml","utf8"));
+const record={mode,candidateSource:source,loadSource:expected,flywayVersion:version,host:{platform:platform(),release:release(),cpus:cpus().length,memoryBytes:totalmem()},services,internalOnlyNetwork:true,mailDelayMillis:800,noExternalMailOrRoadTraffic:true,emailCapOverrides:false,authDailyCap,authDailyCapSource:"application.yml default; staging and container quota overrides rejected",dataset:{students:1000,buses:40,parents:800,drivers:40,routes:40},extraAdminFixture:mode==="metrics-http",loadScriptSha256:hash("candidate-load/loadtest/load.js"),seedSha256:hash("candidate-load/loadtest/seed.sql")};
 assert.equal(record.loadScriptSha256,"79dd5d4667f2499f287906fe6cf4fc8a88c9f3e94c8f9e52711d3d608e8a709f");
 writeFileSync("tmp/candidate-environment.json",JSON.stringify(record,null,2)+"\n");
 console.log("Candidate started; actual migrations, dataset, resource caps, isolated network and unchanged default quotas verified.");
