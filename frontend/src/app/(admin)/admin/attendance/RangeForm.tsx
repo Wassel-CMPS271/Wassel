@@ -57,6 +57,7 @@ export function RangeForm({
   return (
     <Card>
       <form
+        method="post"
         noValidate
         className="flex flex-col"
         style={{ gap: spacing.md }}
