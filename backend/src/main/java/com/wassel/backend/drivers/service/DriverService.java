@@ -24,9 +24,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Manages a school's driver roster: inviting drivers and assigning them to vehicles. Every
@@ -227,6 +230,20 @@ public class DriverService {
 	@Transactional(readOnly = true)
 	public DriverResponse getOwnedDriver(UUID schoolId, UUID driverId) {
 		return toResponse(findOwned(schoolId, driverId));
+	}
+
+	/**
+	 * These drivers of this school by id, in one read, for the routes module's list (one read, not one per route). An id
+	 * that is not this school's driver throws, like {@link #getOwnedDriver}.
+	 */
+	@Transactional(readOnly = true)
+	public Map<UUID, DriverResponse> getOwnedDrivers(UUID schoolId, Collection<UUID> driverIds) {
+		Map<UUID, DriverResponse> found = driverRepository.findBySchoolIdAndIdIn(schoolId, driverIds).stream()
+				.collect(Collectors.toMap(Driver::getId, this::toResponse));
+		if (!found.keySet().containsAll(driverIds)) {
+			throw new DriverNotFoundException(NOT_FOUND_MESSAGE);
+		}
+		return found;
 	}
 
 	private Driver findOwned(UUID schoolId, UUID driverId) {

@@ -24,7 +24,44 @@ public interface StudentRepository extends JpaRepository<Student, UUID> {
 	boolean existsBySchoolIdAndFirstNameIgnoreCaseAndLastNameIgnoreCaseAndGuardianPhone(
 			UUID schoolId, String firstName, String lastName, String guardianPhone);
 
+	/**
+	 * A key that is equal for two names exactly when {@code existsBy...IgnoreCase} above calls them the same, asked of the
+	 * database itself ({@code upper(...)}), so an import never disagrees with single create about characters such as
+	 * {@code ß} or Turkish {@code İ}. One short query per name, so the import compares keys in memory instead of asking
+	 * about every pair. The length prefix keeps ("ab", "c") apart from ("a", "bc").
+	 */
+	@Query(value = "SELECT char_length(upper(CAST(:first AS text))) || ':' || upper(CAST(:first AS text)) "
+			+ "|| upper(CAST(:last AS text))", nativeQuery = true)
+	String nameKey(@Param("first") String first, @Param("last") String last);
+
 	long countBySchoolIdAndRouteId(UUID schoolId, UUID routeId);
+
+	/** How many students are on each of these routes (every status, like {@link #countBySchoolIdAndRouteId}). A route with none is missing. */
+	@Query("SELECT s.routeId AS routeId, COUNT(s) AS total FROM Student s "
+			+ "WHERE s.schoolId = :schoolId AND s.routeId IN :routeIds GROUP BY s.routeId")
+	List<RouteCount> countByRoute(@Param("schoolId") UUID schoolId, @Param("routeIds") Collection<UUID> routeIds);
+
+	/** Which students are on these routes, no order, for a caller that only needs the ids per route. */
+	@Query("SELECT s.routeId AS routeId, s.id AS studentId FROM Student s "
+			+ "WHERE s.schoolId = :schoolId AND s.routeId IN :routeIds")
+	List<RouteMember> findMembersOfRoutes(@Param("schoolId") UUID schoolId,
+			@Param("routeIds") Collection<UUID> routeIds);
+
+	interface RouteCount {
+
+		UUID getRouteId();
+
+		long getTotal();
+	}
+
+	interface RouteMember {
+
+		UUID getRouteId();
+
+		UUID getStudentId();
+	}
+
+	long countBySchoolIdAndStatusAndRouteIdIsNotNull(UUID schoolId, StudentStatus status);
 
 	boolean existsBySchoolIdAndIdAndRouteId(UUID schoolId, UUID id, UUID routeId);
 

@@ -30,7 +30,10 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
   "font-src 'self'",
-  "connect-src 'self'",
+  // Outside production, the browser calls the backend origin directly (client.ts's
+  // local-dev default), which is cross-origin from the Next dev server and so needs
+  // its own allowance here, same as script-src's 'unsafe-eval' above.
+  `connect-src 'self'${isProduction ? "" : ` ${backendUrl}`}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -42,7 +45,9 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  // geolocation=(self): the driver GPS opt-in (SCRUM-273) needs it from this origin;
+  // nothing else does, and no other origin is allowed to request it.
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=()" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
 ];

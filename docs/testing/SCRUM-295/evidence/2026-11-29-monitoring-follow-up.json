@@ -1,0 +1,248 @@
+{
+  "checkedAtUtc": "2026-11-29 07:56:12 UTC",
+  "develop": "f29b72ec69b4c22389c7a3b9b2d77d06a426f757",
+  "startingHead": "c340397fde65463fd35a3f329dfa4fae8bf10754",
+  "pr193": {
+    "number": 193,
+    "head": "09ad5c7cf2446a4760d8c7ee3ed363fe634a8994",
+    "state": "open",
+    "draft": false,
+    "merged": false,
+    "mergeable": true,
+    "updatedAt": "2026-11-28T04:41:19Z",
+    "changedFiles": [
+      {
+        "path": "README.md",
+        "additions": 18,
+        "deletions": 3
+      }
+    ],
+    "formalReviews": 0,
+    "reviewThreads": 0,
+    "checks": {
+      "success": 18,
+      "skipped": 1,
+      "failed": 0,
+      "pending": 0
+    }
+  },
+  "jira": {
+    "scrum295Status": "In Progress",
+    "scrum291Status": "To Do",
+    "scrum291Comments": 1,
+    "scrum291Attachments": 0
+  },
+  "metrics": {
+    "resolved": false,
+    "productionSource": "f29b72ec69b4c22389c7a3b9b2d77d06a426f757",
+    "sourcePath": "backend/src/main/java/com/wassel/backend/monitoring/config/RequestMetricsFilter.java",
+    "remainingExpression": "path.startsWith(\"/actuator\")",
+    "reportedIssueUrl": "https://github.com/Wassel-CMPS271/Wassel/pull/187#issuecomment-7246906159",
+    "ownerReplyFound": false,
+    "latestExecutedCheck": {
+      "source": "c340397fde65463fd35a3f329dfa4fae8bf10754",
+      "runId": 46198393779,
+      "jobId": 141144736845,
+      "conclusion": "failure",
+      "total": 17,
+      "passed": 16,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 0,
+      "failingCase": "aLookalikePrefixIsNotAnActuatorEndpointAndMustBeCounted",
+      "expectedDelta": 1,
+      "actualDelta": 0
+    },
+    "sourceSha256": "bc4e6c042806b48eba8c11b5f1ddb81c01e36dad3f176c766048e3e28603a430"
+  },
+  "existingCi": {
+    "source": "c340397fde65463fd35a3f329dfa4fae8bf10754",
+    "runs": [
+      {
+        "id": 46198397804,
+        "name": "SCRUM-295 independent audit self-tests",
+        "event": "pull_request",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46198397878,
+        "name": "Parent independent acceptance",
+        "event": "pull_request",
+        "status": "completed",
+        "conclusion": "skipped"
+      },
+      {
+        "id": 46198397810,
+        "name": "Parent tracking E2E",
+        "event": "pull_request",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46198397818,
+        "name": "Parent and integrated driver UI E2E",
+        "event": "pull_request",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46198397772,
+        "name": "CI",
+        "event": "pull_request",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46198397769,
+        "name": "Parent Inbox E2E",
+        "event": "pull_request",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46198393691,
+        "name": "SCRUM-295 independent audit self-tests",
+        "event": "push",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46198393779,
+        "name": "SCRUM-295 independent metrics and delivery",
+        "event": "push",
+        "status": "completed",
+        "conclusion": "failure"
+      },
+      {
+        "id": 46198393918,
+        "name": "CI",
+        "event": "push",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ]
+  },
+  "newLocalControls": {
+    "total": 93,
+    "passed": 93,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "exitCode": 0,
+    "durationMillis": 7925.9456
+  },
+  "limits": {
+    "productionCodeChanged": false,
+    "teammateBranchChanged": false,
+    "testsWeakened": false,
+    "alertsInduced": false,
+    "liveOutageInduced": false,
+    "longLoadTestsRepeated": false,
+    "jiraStatusesChanged": false,
+    "prMerged": false,
+    "prRemainsDraft": true
+  },
+  "publicReads": {
+    "scope": "Five bounded read-only public GETs; no sign-ins, load, alerts or outage induced",
+    "results": [
+      {
+        "kind": "status-page",
+        "url": "https://stats.uptimerobot.com/0oDCmNKnPa",
+        "checkedAtUtc": "2026-11-29T07:55:23.992701+00:00",
+        "status": 200,
+        "contentType": "text/html; charset=utf-8",
+        "bytesRead": 29826,
+        "elapsedMs": 918,
+        "checkedAtBeirut": "2026-11-29T09:55:23.992701+02:00"
+      },
+      {
+        "kind": "monitors",
+        "url": "https://stats.uptimerobot.com/api/getMonitorList/0oDCmNKnPa",
+        "checkedAtUtc": "2026-11-29T07:55:23.993594+00:00",
+        "status": 200,
+        "contentType": "application/json",
+        "bytesRead": 28120,
+        "elapsedMs": 1120,
+        "checkedAtBeirut": "2026-11-29T09:55:23.993594+02:00"
+      },
+      {
+        "kind": "events",
+        "url": "https://stats.uptimerobot.com/api/getEventFeed/0oDCmNKnPa",
+        "checkedAtUtc": "2026-11-29T07:55:23.997524+00:00",
+        "status": 200,
+        "contentType": "application/json",
+        "bytesRead": 134,
+        "elapsedMs": 861,
+        "checkedAtBeirut": "2026-11-29T09:55:23.997524+02:00"
+      },
+      {
+        "kind": "health",
+        "url": "https://wassel-production-a0724bec.up.railway.app/actuator/health",
+        "checkedAtUtc": "2026-11-29T07:55:23.998540+00:00",
+        "status": 200,
+        "contentType": "application/vnd.spring-boot.actuator.v3+json",
+        "bytesRead": 49,
+        "body": {
+          "groups": [
+            "liveness",
+            "readiness"
+          ],
+          "status": "UP"
+        },
+        "strictStatusOnly": false,
+        "componentDetailsPresent": false,
+        "elapsedMs": 854,
+        "checkedAtBeirut": "2026-11-29T09:55:23.998540+02:00"
+      },
+      {
+        "kind": "frontend",
+        "url": "https://wassel-sooty.vercel.app",
+        "checkedAtUtc": "2026-11-29T07:55:24.001043+00:00",
+        "status": 200,
+        "contentType": "text/html; charset=utf-8",
+        "bytesRead": 57450,
+        "elapsedMs": 888,
+        "checkedAtBeirut": "2026-11-29T09:55:24.001043+02:00"
+      }
+    ]
+  },
+  "monitors": [
+    {
+      "id": 804836042,
+      "name": "wassel-production-a0724bec.up.railway.app",
+      "status": "success",
+      "type": "HTTP(s)",
+      "exactTargetUrl": null,
+      "createdAtAsPublished": "2026-11-28 04:29:40",
+      "creationTimezone": "not specified in feed",
+      "lastDowntime": null
+    },
+    {
+      "id": 804836043,
+      "name": "wassel-sooty.vercel.app",
+      "status": "success",
+      "type": "HTTP(s)",
+      "exactTargetUrl": null,
+      "createdAtAsPublished": "2026-11-28 04:30:30",
+      "creationTimezone": "not specified in feed",
+      "lastDowntime": null
+    }
+  ],
+  "incidentFeed": {
+    "count": 0,
+    "queryRange": {
+      "from": "2026-10-30T07:55:24.743516Z",
+      "to": "2026-11-29T07:55:24.743563Z"
+    },
+    "fullQueryWindowWasMonitored": false
+  },
+  "unverified": [
+    "Exact backend health path and frontend target in active monitor settings",
+    "Actual selected 300-second interval and alert contacts",
+    "Genuine team down/up delivery receipts",
+    "Provider-counted disposable outage and recovery with planned-deploy downtime",
+    "Hosting-settled/start date and honest measured availability window"
+  ],
+  "verdict": "Acceptance incomplete; PR #183 remains Draft. No current monitoring alert/outage acceptance can be signed off from public up observations."
+}

@@ -4,7 +4,17 @@
 // provides a matching endpoint (see SCRUM-227 for address editing).
 
 import { request } from "./client";
-import { ApiError, ApiValidationError } from "./errors";
+import { MAX_IMPORT_ROWS } from "@/lib/students/importFile";
+
+// docs/contracts/roster.md: "inactive" means archived (it kept its name), and
+// only an active student can be on a route.
+export type StudentStatus = "active" | "paused" | "inactive";
+
+export const STUDENT_STATUS_LABELS: Record<StudentStatus, string> = {
+  active: "Active",
+  paused: "Paused",
+  inactive: "Archived",
+};
 
 export interface Student {
   id: string;
@@ -13,7 +23,7 @@ export interface Student {
   grade: string;
   guardianName: string;
   guardianPhone: string;
-  status: "active" | "inactive";
+  status: StudentStatus;
   address: string | null;
   latitude: number | null;
   longitude: number | null;
@@ -31,22 +41,24 @@ export type NewStudent = Pick<
 // CSV imports still use NewStudent because the existing CSV format has no address.
 export type NewStudentWithAddress = NewStudent & { address: string };
 
-// Preserve the Sprint 1 CSV UI using the backend student-creation endpoint.
-// Per-row failures are reported without producing mock records.
-export type ImportErrorReason =
-  | "missing_fields"
-  | "duplicate_in_batch"
-  | "duplicate_existing"
-  | "invalid_fields"
-  | "request_failed";
+// The students import's shapes (SCRUM-59, docs/contracts/students-import.md).
+// `row` is the line of the file the record starts on.
+export type ImportRow = NewStudent & { row: number };
 
-export type ImportRowResult =
-  | { status: "success"; row: NewStudent; student: Student }
-  | { status: "error"; row: NewStudent; reason: ImportErrorReason; message: string };
+// `errors` is keyed by field, as single create's 400/409 body is.
+export type RowResult =
+  | { row: number; status: "created"; student: Student }
+  | { row: number; status: "rejected"; errors: Record<string, string> };
+
+export interface ImportResult {
+  created: number;
+  rejected: number;
+  results: RowResult[];
+}
 
 export interface StudentFilters {
   query?: string;
-  status?: Student["status"] | "all";
+  status?: StudentStatus | "all";
   grade?: string | "all";
   route?: string | "all";
 }
@@ -60,6 +72,8 @@ export function linkStudentParent(id: string, parentUserId: string): Promise<Stu
 }
 
 // Optional server-side filters use the exact StudentController parameter names.
+// The backend reads `status` in any letter case (paused included); an unknown
+// one is no filter at all, so only the three statuses are ever sent.
 // The current roster also filters locally after an initial GET for instant UI
 // response; its data still comes exclusively from the real backend.
 export function getStudents(filters?: StudentFilters): Promise<Student[]> {
@@ -143,66 +157,39 @@ export async function addStudentWithAddress(
   }
 }
 
-// The backend has no bulk endpoint yet. Import each row with the existing
-// POST endpoint, recording per-row successes and failures. Never create
-// synthetic Student IDs or claim a failed row was saved.
-export async function importStudents(rows: NewStudent[]): Promise<ImportRowResult[]> {
-  const results: ImportRowResult[] = [];
-  const seen = new Set<string>();
-  let unavailable = false;
-
-  for (const row of rows) {
-    const fields = [row.firstName, row.lastName, row.grade, row.guardianName, row.guardianPhone];
-    if (fields.some((value) => !value?.trim())) {
-      results.push({
-        status: "error", row, reason: "missing_fields",
-        message: "First name, last name, grade, guardian name and guardian phone are required.",
-      });
-      continue;
-    }
-
-    const key = `${row.firstName.trim().toLowerCase()}\u0000${row.lastName.trim().toLowerCase()}\u0000${row.guardianPhone.trim()}`;
-    if (seen.has(key)) {
-      results.push({
-        status: "error", row, reason: "duplicate_in_batch",
-        message: "This student and guardian phone appear more than once in the CSV file.",
-      });
-      continue;
-    }
-    seen.add(key);
-
-    if (unavailable) {
-      results.push({
-        status: "error", row, reason: "request_failed",
-        message: "Not attempted because the API became unavailable. Retry this row later.",
-      });
-      continue;
-    }
-
-    try {
-      const student = await addStudent(row);
-      results.push({ status: "success", row, student });
-    } catch (error) {
-      if (error instanceof ApiValidationError) {
-        const details = Object.values(error.errors).join(" ") || "The server rejected this student.";
-        const duplicate = /already exists|duplicate/i.test(details);
-        results.push({
-          status: "error", row,
-          reason: duplicate ? "duplicate_existing" : "invalid_fields",
-          message: details,
-        });
-      } else if (error instanceof ApiError && error.status === 409) {
-        results.push({ status: "error", row, reason: "duplicate_existing", message: error.message });
-      } else if (error instanceof ApiError && error.status === 400) {
-        results.push({ status: "error", row, reason: "invalid_fields", message: error.message });
-      } else {
-        unavailable = true;
-        results.push({
-          status: "error", row, reason: "request_failed",
-          message: "The request could not be completed. Verify the backend connection and retry this row.",
-        });
-      }
-    }
+// More rows than the endpoint takes (MAX_IMPORT_ROWS). Thrown before anything is sent: the form already
+// refuses such a file, so this only guards a caller that skips the form.
+export class ImportTooLargeError extends Error {
+  constructor(rowCount: number) {
+    super(`Import at most ${MAX_IMPORT_ROWS} students at a time (got ${rowCount}).`);
+    this.name = "ImportTooLargeError";
   }
-  return results;
+}
+
+// The bulk endpoint of docs/contracts/students-import.md (SCRUM-300): every row in one POST, which the server
+// saves together in one transaction, so it is never split into batches (more than MAX_IMPORT_ROWS rows send
+// nothing). A row is sent with its line number and exactly the five fields the contract names. The server
+// checks each row on its own and answers one result per row, in request order, so its answer is the contract's
+// ImportResult as it is, and nothing is checked here.
+//
+// A failure is thrown as request() throws it, for the screen to word: an ApiValidationError for a 400 (its
+// `errors.students` says why), an ApiError for any other status, and the network error itself when there was
+// no answer, in which case the server may still have saved the rows (see ImportStudentsForm).
+export async function importStudents(rows: ImportRow[]): Promise<ImportResult> {
+  if (rows.length > MAX_IMPORT_ROWS) throw new ImportTooLargeError(rows.length);
+  if (rows.length === 0) return { created: 0, rejected: 0, results: [] };
+
+  return request<ImportResult>(`${STUDENTS_PATH}/import`, {
+    method: "POST",
+    body: {
+      students: rows.map(({ row, firstName, lastName, grade, guardianName, guardianPhone }) => ({
+        row,
+        firstName,
+        lastName,
+        grade,
+        guardianName,
+        guardianPhone,
+      })),
+    },
+  });
 }

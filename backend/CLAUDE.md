@@ -47,8 +47,8 @@ that's the structure this codebase moved away from.
   `TwoFactorService` logs each wrong code at WARN with the user id and attempt number (never the
   code), because the exception handler's line names no user and repeated wrong codes are what a
   guessing attempt looks like. Locally, the code is in the log.
-  Password flows (SCRUM-169): `POST /api/auth/forgot-password` (204 for any email, unless the send
-  fails; see the limits below; emails a link only
+  Password flows (SCRUM-169): `POST /api/auth/forgot-password` (204 for every outcome, a failed send
+  and the daily cap included; emails a link only
   for an existing, enabled account, at most once per 60 seconds) and `POST /api/auth/password`
   (sets the password from a token, for both first-time set and reset; a bad, expired or used
   token is one generic 400). Tokens (`entity/PasswordToken`) are 32 random bytes, stored only as
@@ -63,10 +63,39 @@ that's the structure this codebase moved away from.
   ever drift there are zero or two `Mailer` beans and startup fails. `SmtpMailer` uses
   `spring-boot-starter-mail` with `MAIL_HOST`/`MAIL_PORT`/`MAIL_USERNAME`/`MAIL_PASSWORD` (Gmail and an
   app password for now; Gmail sends as the signed-in account whatever the from address says, so the
-  sender is `MAIL_USERNAME`). A failed send throws, which rolls back the caller's transaction (no
-  login code or token is left behind) and answers a generic 500, so the user retries; the cause is
-  logged at ERROR. The send runs inside the request's transaction, so `spring.mail` has 5 second
-  timeouts; they are per network step, so they bound a hang, not the whole send. A missing
+  sender is `MAIL_USERNAME`). A failed send throws and answers a generic 500, so the user retries; the cause is
+  logged at ERROR. Where the send runs (SCRUM-289, `docs/contracts/auth-email.md`): sign-in, resend and
+  forgot-password are not `@Transactional`. The code or token and the cap's slot are written in one short
+  `TransactionTemplate` transaction (tx1), the send follows its commit on the request thread, so no database
+  connection is held while the provider is called, and a failed send is undone in a second short transaction
+  (tx2): login deletes its own row (`LoginCodeRepository.deleteUnsent`, conditional on id and code hash, so a racing
+  login's row is never removed), resend puts the previous code back (`restore`: code, expiry, send time and attempts,
+  plus the guesses made at the new code), forgot-password deletes its token (`deleteUnused`) and voids the user's older links only after the send succeeded
+  (`voidUnusedExcept`). `service/SendUndo` runs
+  tx2 and never throws; an undo that fails is logged at ERROR. Not `afterCommit` or an event listener: both run
+  before the connection is released. Admin and head invites (`PasswordService.sendInvite`, called from `accounts` and
+  `drivers`) still send inside the transaction that creates the account, so a failed send still rolls the account back
+  there. The send still has `spring.mail` 5 second timeouts: they are per network step, so they bound a hang
+  (now of a request thread), not the whole send.
+  Daily cap (SCRUM-289): table `auth_emails` (V18, one row per send attempt: user id, kind, time; no address),
+  `service/AuthEmailBudget`. `claim` runs inside tx1 under its own advisory lock (`289_001`; the notification cap
+  keeps `283_001` in `inbox`: both draw on one provider quota, so a third key must be a new constant), is refused by
+  the daily cap, the reset share or the per-account limit (`AUTH_EMAIL_*` in `application.yml`; the per-account limit
+  counts an account's own kind only, sign-in codes and resends for a login and reset links for a reset, so a reset
+  flood can never refuse a sign-in), counted from Beirut midnight, and answers login and resend with 503 +
+  `Retry-After` (`AuthEmailCapException`) and forgot-password with 204. `forgotPassword` takes the lock (`lock()`)
+  before it reads its cooldown, so parallel requests send one link. A failed send gives its slot back (`AuthEmailBudget.refund`, in the same
+  transaction as the undo, so an outage cannot use up an account's limit), and an invite's slot is recorded in the
+  invite's own transaction and rolls back with it. Invites are never refused. A failed
+  send is rethrown as `AuthEmailSendException` (kind, user id and the provider's class only, never its message:
+  SMTP errors carry the address). Figures, the sum rule's numbers, the tests and the measurement are in
+  `docs/testing/SCRUM-289/report.md`; the numbers for the caps are in `docs/contracts/auth-email.md`. The test profile
+  lifts the caps (`application-test.yml`) so the shared database's count cannot trip other suites; a cap test sets its own
+  with `@TestPropertySource` (one more Spring context, so put such tests together).
+  Independent testers should challenge: no connection held during any auth send; a failed send leaves no usable code or
+  link and never blocks an immediate retry; the resend undo restores the old code; the cap and its two sub-limits hold
+  across parallel requests and Beirut midnight; refusals reveal nothing (forgot-password is always 204); admin invites
+  are never refused; logs hold ids and counts only. A missing
   `MAIL_USERNAME` stops startup, but a missing `MAIL_PASSWORD` does not (Boot binds it as the literal
   text), so `docker-compose.staging.yml` is what refuses to start without it.
   Brevo (SCRUM-197): `BrevoMailer` sends through Brevo's HTTPS API (`POST /v3/smtp/email`, key in the `api-key`
@@ -76,8 +105,27 @@ that's the structure this codebase moved away from.
   deployed environment never prints a code. `brevo` needs `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` (an address
   verified in the Brevo account, since Brevo only sends from a verified sender); a blank one stops startup, and
   `MAIL_USERNAME`/`MAIL_PASSWORD` are then unused. Same failure rule as SMTP: a rejected or timed-out send
-  (5 s) throws, so the caller's transaction rolls back and the user retries. The exception carries only its
+  (5 s) throws, so the user retries (nothing is left behind: see where the send runs, above). The exception carries only its
   type: never the key or the response body, which can echo the recipient. Local and staging keep SMTP.
+  Rate limit (SCRUM-288): `config/RateLimitFilter` refuses repeated POSTs from one address to the six public endpoints
+  (`login`, `2fa/verify`, `2fa/resend`, `logout`, `forgot-password`, `password`) with a 429 problem detail and `Retry-After`,
+  before the body is read and before any account is looked up. It sits after `CorsFilter` in `SecurityConfig` (so the 429
+  carries CORS headers; `Retry-After` is an exposed header for the direct-to-backend dev setup). `service/RateLimiter` is a
+  fixed-window counter per `endpoint:address` in a `ConcurrentHashMap` (so up to twice the limit across a window edge; expired
+  keys are purged once a window; past 100,000 keys new ones pass unchecked rather than lock everyone out). `config/RateLimitProperties`
+  (`wassel.auth.rate-limit.*`, env `RATE_LIMIT_*`; **off unless `RATE_LIMIT_ENABLED=true`**, because with `trusted-proxy-hops` 0 everyone behind Railway shares one bucket; defaults per minute: login 30, 2FA verify 60, resend 20, logout 60,
+  forgot-password 10, set-password 30). **The address:** `config/ClientAddressResolver`. `trusted-proxy-hops` 0 (default) ignores
+  `X-Forwarded-For` and uses the connection's address, so a forged header can never choose the bucket; N takes the Nth entry from
+  the right (each trusted proxy appends), falls back to the connection when the chain is shorter than N or the entry is not an
+  IP literal (no name is ever resolved), reduces IPv6 to its /64 and maps `::ffff:a.b.c.d` to IPv4. The first refusal of a window
+  is logged at WARN with the connection address and the raw header, so what the backend really sees behind Vercel and Railway can
+  be read off the log (README, "Rate limit on the sign-in endpoints"; **not yet confirmed against the live hosts**, so production
+  runs at 0 until it is). **In memory: resets on a restart and assumes one backend instance.** The other 429 of the flow
+  (`CodeCooldownException`, a code sent under a minute ago) has no `Retry-After`; the frontend tells the two apart by that header.
+  Turned off in the `test` and `e2e` profiles (every test signs in from 127.0.0.1); `RateLimitTests` turns it on. Length limits
+  (same ticket): the login and forgot-password email is at most 255 characters (the column), the login password at most 72 bytes
+  (BCrypt's limit, `dto/MaxBytes`: no account can have a longer one), the set-password token at most 200 (a real one is 43), and
+  a driver's names 100 and email 255 (`CreateDriverRequest`), each a 400 naming the field instead of a 500 from the database.
   Known limits: a password change does not revoke existing sessions (tokens are stateless); the
   fix is a "tokens valid from" timestamp on `User` checked by `JwtAuthenticationFilter`. And
   anyone who knows an email can call forgot-password once a minute; each new link voids the
@@ -86,21 +134,22 @@ that's the structure this codebase moved away from.
   and, by logging in every minute, keep that user's code from being usable. Account lockout
   (SCRUM-171) does not change this, since it counts wrong passwords and this caller has the right
   one. Limits that real email adds:
-  - **Forgot-password reveals which emails have accounts.** An unknown email, or one in its cooldown,
-    answers 204 at once; a registered one waits for the send (a second or so) and is a 500 if Gmail
-    fails. The old "always 204, reveals nothing" held only because logging took no time. Accepted
-    for now. The fix is to send off the request thread and always answer 204. Login is not affected:
-    its email only goes out after a correct password.
+  - **Forgot-password reveals which emails have accounts, by timing only.** The status is 204 for every outcome
+    (SCRUM-289), but a registered email still waits for the send (a second or so) on the request thread, and an unknown
+    one or one in its cooldown answers at once. Accepted for now. The fix is to send off the request thread. Login is
+    not affected: its email only goes out after a correct password.
   - **One account can stop every login.** Login and forgot-password each allow one email a minute
     per account, about 1,440 a day, against Gmail's roughly 500. Once Gmail refuses, every login
     answers 500, because 2FA has no off switch. Account lockout and a provider with a higher limit are
     the fixes; Gmail is not meant for real users.
-  - The forgot-password cooldown is read-then-write and a slow send widens that window, so parallel
-    requests for one account can each send an email.
-  - If Gmail accepts a message but the reply times out, the transaction rolls back and the user holds
-    a code or link that doesn't work; they ask for another.
-  - Each login opens a fresh encrypted connection to Gmail inside the request, so it takes a second or
-    more longer than when the email was only logged (not measured).
+  - The forgot-password cooldown is read-then-write. The send is no longer inside its transaction, which narrows the
+    window, but parallel requests for one account can still each send an email.
+  - If the provider accepts a message but the reply times out, the undo deletes or restores a code or link the user did
+    receive; they ask for another, and that is allowed at once. A crash between the commit and the send leaves a code
+    nobody received until it expires (5 minutes; a new login is blocked for 60 s). Older reset links stay voided after a
+    failed forgot-password send.
+  - Each login opens a fresh encrypted connection to Gmail on the request thread, outside any transaction, so it takes a
+    second or more longer than when the email was only logged (not measured).
 - `users` — the `User` entity and `Role` enum, plus `UserRepository`/`UserService` for other
   modules to look up one of their own school's users by id and role (e.g. students, validating
   a parent-link target), and for auth to find users by email and create accounts. The foundational
@@ -162,7 +211,7 @@ that's the structure this codebase moved away from.
   Doing it twice is fine. `AccountResponse.status` is `"revoked"` while disabled. A driver's revoke also sets
   `DriverStatus.DEACTIVATED` and releases the vehicle (so another driver can take it); restore goes back to
   `ACTIVE`, or `INVITED` if no password was ever set, and does not give the vehicle back. Known limit: the
-  driver's route still names them; the head of transportation reassigns it. There is no admin screen for
+  driver's route still names them; the head of transportation reassigns it through a run (`POST /api/head-of-transport/runs/{runId}/reassignments`, SCRUM-264, in `runs`). There is no admin screen for
   revoking a head of transportation yet (API only).
 - `geocoding` — turns a free-text address into coordinates via the public Nominatim instance
   (SCRUM-211). `service/Geocoder` is the interface other modules use (`students` is the only
@@ -187,10 +236,9 @@ that's the structure this codebase moved away from.
   case the manual-pin fallback exists for.
 - `students` — student roster. Real module: add (with an optional address, SCRUM-213), list,
   search/filter by query/status/grade/route (SCRUM-167), and editing address, map-pin location,
-  and parent-linking (SCRUM-166) are done. The active/inactive toggle is not built yet. The
-  frontend's CSV import screen (SCRUM-160) calls this module's own create-student endpoint
-  once per row (SCRUM-193) — there is no bulk/batch endpoint, so a large file is one request
-  per row, sequential and not atomic: a failure partway through leaves a partial import. The old `route` string column
+  and parent-linking (SCRUM-166) are done. Pausing and archiving a student is the `roster` module (SCRUM-270, below); a student is `ACTIVE`, `PAUSED` or `INACTIVE` (archived). The
+  frontend's CSV import screen (SCRUM-160) used to call this module's own create-student endpoint
+  once per row (SCRUM-193); it now calls the bulk endpoint below, in one request. The old `route` string column
   exists for filtering only and is never written; real route membership (SCRUM-209) is
   `routeId`/`stopPosition`, a student is a stop on at most one route, and `stopPosition` is a
   watermark (next = current max + 1 on that route), not a compacted sequence — removing a stop
@@ -213,6 +261,17 @@ that's the structure this codebase moved away from.
   lookup clears any previous (non-manual) pin rather than leaving it pointing at the old address.
   `updateLocation` (the hand-correction endpoint) sets `manualPin = true`. A brand-new student
   never has a manual pin yet, so `addStudent` geocodes unconditionally when given an address.
+  Bulk import (SCRUM-300, `docs/contracts/students-import.md`): `POST /api/head-of-transport/students/import` answers one result per row
+  (200 even when every row is rejected). `StudentService.importStudents` checks the request as a whole first (1 to 500 rows, a row number
+  of 1 or more on each, no repeated row number: `InvalidImportException`, a 400 keyed `students`), then each row on its own: the same
+  `CreateStudentRequest` constraints as single create through an injected `Validator` (one message per field, "is required" wins), then a repeat
+  of an earlier row of the request (named by its row number; letter case compared by the database through `StudentRepository.nameKey` (one query per valid row, keys compared in memory), so
+  it agrees with single create's `...IgnoreCase` query), then the roster. The created rows are saved together in the one transaction, in
+  request order, with no address, route or parent and no geocoding. `dto/CleanText` is the one trim (non-breaking spaces and a leading byte-order
+  mark too) for single create and import. Length limits on `CreateStudentRequest` (names 100, grade 50) make a too-long value a field error
+  instead of a 500 (SCRUM-299), and an empty phone passes the format pattern so a blank one only ever gets "is required". Known limits: the duplicate
+  check is read-then-write with no unique index (two imports at once can create the same student), and wrong-typed values (`"row": "5"`)
+  follow Jackson's defaults, unverified.
 - `routes` — a school's routes (SCRUM-208), which students ride each one (SCRUM-209), their
   hand-set order (SCRUM-210), and each stop's arrival time (SCRUM-212), under
   `/api/head-of-transport/routes`. A vehicle or driver can be on at most one route (checked in
@@ -379,12 +438,12 @@ that's the structure this codebase moved away from.
   read of the runs. `routes/config/TravelTimeWarmer` (not in the `test` profile) calls `RouteService.warmTravelTimes` on its
   own thread at startup so the road-time cache is not empty for the first requests after a restart. The afternoon is that
   list reversed with no times; each run shows its own confirmations. `routes` declares `service/ActiveRunGuard` and
-  `RouteService` calls it before changing a route's driver or vehicle (`editRoute`) and before a student leaves their route
+  `RouteService` calls it before changing a route's driver or vehicle (`editRoute`), before deleting a route (`deleteRoute`, SCRUM-284: `blockReasonForRouteDelete`, because a route deleted mid-run left the run in progress with nobody able to end it) and before a student leaves their route
   (`addStudent` onto another route, `removeStudent`); a block is `ActiveRunConflictException`, a 409 with the guard's text.
   `runs/service/RunActiveRunGuard` implements it (its own class, so `RunService` and `RouteService` do not need each other's
   beans); only today's `IN_PROGRESS` runs block a route change, and a student with any confirmation on one blocks a move
   (`studentOnBus` returns data, `RouteService.requireNotOnABus` writes the 409 text with the name, the route name and the
-  time in the `Clock` zone). Deleting a route and applying generated routes (`placeOnRoutes`) are not guarded. `RunService.driverRun` builds one whole run
+  time in the `Clock` zone). Applying generated routes (`placeOnRoutes`) is not guarded. `RunService.driverRun` builds one whole run
   with stops, which start, end and confirm answer with. `runs` reads other modules through
   `RouteService.findRouteOfDriver` and `listRoutes`, `AbsenceService.absentStudentIds`, `DriverService.findDriverIdForUser`,
   `HolidayService.isHoliday`, `HalfDayService.isHalfDay` and `SchoolSettingsService.getTimes`. A half-day afternoon run has `schoolTime: null` (no half-day dismissal time
@@ -409,6 +468,19 @@ that's the structure this codebase moved away from.
   their current routes in one `StudentService.findRouteIds`). Tests hold the run lock in another transaction to prove
   `confirm` takes it before its checks, and that it and the run ending wait for each other. `ConfirmationStatus` order
   is pinned by a test, because "latest" depends on it.
+  Offline replay (SCRUM-263): the same endpoint takes an optional `clientRequestId` (UUID, one per tap, resent unchanged),
+  one item per request, so the HTTP status is the item's result (table in the contract's "Offline replay"); no batch
+  endpoint, no new role-matrix row. Keys live in `confirmation_keys` (migration V13, `ConfirmationKey`,
+  `ConfirmationKeyRepository`, unique on driver user + key, no foreign keys, never pruned), one row per key so a double tap's
+  second key is remembered too. Inside `confirm`'s transaction, after the run is locked and found to be the driver's today:
+  a key this driver already used for the same run, student and status returns 200 with nothing written and skips the state
+  checks (so it answers after End run or a later status); a different run, student or status is
+  `ConfirmationKeyReusedException` (422). Otherwise the usual checks run and the key is saved on every path that answers 200,
+  *before* the confirmation row (`insertIfMissing` returning 0 means another request of the driver, on another run, committed
+  the same key first: same tap is fine, else 422 and the transaction rolls back), so a 404/409 stores no key. The time is still
+  the server's, so a replayed tap carries its sync time. Tests: `ConfirmationReplayTests` (shares `RunControllerTests`' context
+  and reads the two new samples). A migration number is taken at merge: V10 to V12 were claimed by open PRs when this was
+  written.
   Start and end (SCRUM-234): `POST /api/driver/runs/{runId}/start` and `/end` (`DriverRunController`, `RunService.start`/`end`
   over one `move`), no migration (`started_at`/`ended_at` were in V7). `start`/`end` are not `@Transactional` (the route lookup can wait on the road provider): `move` finds the route first, then does the checks, the update and the re-read in one `TransactionTemplate`. The move is `RunRepository.markStarted`/`markEnded`,
   a conditional `UPDATE ... WHERE school AND state = <expected>` (the `LoginCode` pattern, no `@Version` or lock), so
@@ -423,6 +495,78 @@ that's the structure this codebase moved away from.
   repeated end that arrives after midnight is a 404, not the usual 200. A start racing an end on the same run can get a 409
   `FINISHED`. Confirmations follow the same rule: `confirm` finds the route with `routeOf`, then locks the run and checks it is
   that route's run for today.
+  Reassignment (SCRUM-264): `POST /api/head-of-transport/runs/{runId}/reassignments {driverId, fromDriverId, reason?}` and
+  `GET .../reassignments` (`HeadOfTransportRunController`, `RunService.reassign`/`reassignments`, table `run_reassignments`,
+  migration V14, no foreign keys; rules in `docs/contracts/runs.md`). It changes **the route's** driver from
+  now on (both of today's runs, every later day); the run and its confirmations are not touched, and the audit rows are the
+  record of who drove when (a run's list is every row of its route on its date, so the afternoon run lists a change made
+  through the morning one). Only today's `NOT_STARTED`/`IN_PROGRESS` runs (409 otherwise); the replacement must be `active`
+  and on no other route; a `driverId` the route already has is a 200 that records nothing; `fromDriverId` is required and a
+  mismatch is a 409 naming the current driver (`RouteDriverChangedException`). **Lock order: a route's run rows (id order,
+  `RunRepository.findLockedBySchoolIdAndRouteIdAndRunDateOrderByIdAsc`), then the route row.** `reassign` and
+  `RouteService.deleteRoute` (SCRUM-284: `blockReasonForRouteDelete` reads today's runs with their locks, then the route
+  row is locked, so a start waits for the delete or the delete for the start) are the only paths that take both.
+  `reassign` does it in one `TransactionTemplate` (it is not `@Transactional`, and the answer is built after the commit
+  from `runsDay`); `editRoute` and the capacity paths take vehicle then route and never a run. `RouteService.reassignDriver`
+  writes the driver and skips `ActiveRunGuard` (changing the driver mid-run is its point); the unique constraint on the
+  route's driver is the backstop (`lostRace`; the write is the one-statement `RouteRepository.updateDriverId`, because a failed
+  entity update is repeated by Hibernate and logs a spurious "transaction is aborted" error). **Ownership is re-checked under the run's lock** in `start`, `end` and
+  `confirm` (`RunService.lockOwnedRun`, `RouteService.findDriverIdOfRoute`, a scalar read so no stale cached `Route`): the
+  driver was found on the route before the lock, so a reassignment that committed while their request waited gives them a
+  404 instead of a write. **Every driver write to a run takes `lockOwnedRun` first**: a new one (SCRUM-261's location
+  sharing, SCRUM-263's replay of queued confirmations) must go through it too, or an in-flight request from the old driver
+  can still write after a reassignment commits; `runs/service/DriverWritesRecheckOwnershipTests` (a source-level check on `RunService`) fails when a driver write locks the run any other way, when a replay looks up its key before `lockOwnedRun`, or when `reassign` does not call `stopSharing`. Known limits: `PUT /routes/{id}` still changes a driver without an audit row; no swap of two
+  routes' drivers in one call; location sharing is withdrawn by `reassign` (`stopSharing` on every run of the route today); no notifications (SCRUM-268). Tests: `RunReassignmentTests`, `RunReassignmentDayTurnoverTests`, `RunOwnershipRecheckTests`.
+  Live location (SCRUM-261): `PUT /api/driver/runs/{runId}/location-sharing` (the driver's opt-in or withdrawal, per run),
+  `PUT .../location` (the latest position, 204), `GET /api/parent/children/{studentId}/bus-location` and
+  `GET /api/head-of-transport/runs/locations`; rules and samples in `docs/contracts/runs.md` "Live location". One row per run in
+  `run_locations` (migration V10), kept as the latest position only, and created only by the opt-in (`RunLocationRepository.startSharing`; a repeat by the driver already sharing changes nothing),
+  so a late position after a withdrawal or the end matches no row and can never bring it back: `savePosition` is one conditional
+  `UPDATE ... WHERE sharing AND driver_id = <this driver>` (0 rows is the 409 "Location sharing is off"). The opt-in takes the run row
+  lock like `confirm`, so it and the run ending wait for each other; `move`'s end calls `stopSharing` in the same transaction as the end. A position
+  is `LIVE` up to 60 s old, `STALE` up to 5 minutes, and then not shown (`RunLocation.LIVE_FOR`/`SHOWN_FOR`, constants, not settings);
+  age comes from the server's receive time only, the phone's clock is never read. `LocationPurge` (`@EnableScheduling`, not in the `test`
+  profile) empties positions past 5 minutes every minute, which also covers a run nobody ends. `recordLocation` finds the route with
+  `RouteService.findRouteIdOfDriver`, not `findRouteOfDriver`, because it runs every few seconds and must not build stops or road
+  times. A parent gets the position only while `todayRunStatus` gives their child a non-null `stopsLeft` (so not after pickup, drop-off,
+  skip or absence), and never a reason for `UNAVAILABLE`. Known limits: no throttle on how often a position may be sent, no history,
+  the driver's consent does not survive a driver change (`reassign` calls `stopSharing`, SCRUM-264), and a browser pauses
+  GPS when the phone is locked, so `STALE` is common on real phones.
+  Live ETA and stop progress (SCRUM-262): no endpoint and no migration of its own, only new fields on the two reads above
+  (`BusLocation.stopsLeft/plannedTime/estimate`, `RunLocation.remainingStops/nextStop`; rules in `docs/contracts/runs.md`
+  "Live ETA and stop progress"). `RunService.childBusLocation` and `locationsToday` read each route once with
+  `RouteService.findStops` (stops in order, with pins and morning arrival times) and take the stops still to do from the same
+  `pending`/`isDone` as `stopsLeft` (`toDo`, afternoon reversed), so the progress follows the same rules as the parent's `todayRun` (the two are separate reads, so a confirmation between them shows on the next poll).
+  `LiveEta.estimate` adds the legs bus, each stop still to do, target with `StraightLineTravelTimes` (30 km/h, whole minutes
+  rounded up per leg; `LiveEta` takes that type, so it cannot be handed the road client): a moving bus is a new uncached point
+  every few seconds and the provider's free quota is small. The planned times still come from the route's cached schedule
+  (`RouteService.findStops`, not `@Transactional`, empty for a deleted route), which asks the provider only when a pin is new,
+  never per poll; `ParentService.busLocation` is not `@Transactional` either, so a cold cache never holds a connection. An estimate exists only while the position is `LIVE` (`RunLocation.LIVE_FOR`,
+  the one freshness threshold), starts from the fix's receive time and is never earlier than the answer, so `secondsAway` is
+  never negative. A stop without a pin adds no leg and, as the target, gives no estimate. `plannedTime` is the morning
+  `arrivalTime` only and is never used to compute the estimate. The head's list now also drops a run whose route has been
+  deleted (the contract already said such runs are not listed), and the parent read answers `UNAVAILABLE` if the route goes
+  between its reads: `findStops` is empty rather than throwing, because `runs` must not import `routes`' exceptions. Known limits: the estimate runs early (straight lines, no time at stops), a passed but
+  unconfirmed stop still adds a leg, and per-stop lists and a delay value are left out (lateness is the inbox's, SCRUM-268).
+- `attendance` — the attendance history and the pickup/drop-off audit (SCRUM-265): `GET /api/parent/children/{studentId}/attendance`
+  and, for the head of transportation and the admin (read-only, same URLs, filters and limits, the school from the session; SCRUM-277), `GET /api/head-of-transport/attendance` (one row per student and run) and
+  `.../attendance/audit` (one entry per stored confirmation). Shapes, rules and samples are in `docs/contracts/attendance.md`.
+  Read-only, no migration: the audit is `run_confirmations` itself, which is append-only and keeps every status
+  (`ConfirmationRepository.attendanceRows`/`auditRows` and their counts, native SQL over `runs` and `run_confirmations`,
+  reached through `RunService.attendance`/`audit`). `from` and `to` are required (a missing one is a 400 from the global
+  `MissingServletRequestParameterException` handler in `common`, `errors: { from: "from is required" }`), inclusive, filter on
+  the run's date (never the moment recorded), at most 62 days, meant to match the range words of the transport totals report
+  (SCRUM-271, PR #152 while it is open), so a follow-up should unify the two range exceptions (`InvalidAttendanceQueryException`
+  here, also used for `page`, `size` and a repeated parameter) and add a test that the totals equal the rows. The status of a row is the
+  highest one recorded (`AttendanceRecord.status()`), not the newest time, as in `ConfirmationStatus`. Head endpoints page
+  with `page`/`size` (own `AttendancePageResponse`, never Spring's `Page`; a page and its count run in one `REPEATABLE_READ` transaction in `RunService`) and optional `studentId`/`routeId` (a foreign or
+  unknown id is a 404, not an empty list). The parent endpoint checks the range, then `StudentService.findChildOf` (404
+  "Child not found." for anyone else's child, by the link as it is now), and returns only date, direction, status and the three
+  times: no run, route, driver or other child. Runs of a deleted route stay, with `route.name` null (`RouteService.findRouteNames`
+  has no entry for them); a confirmation whose student is gone is a 500 that names the run and student in the log, never a skipped row. Times are when the server
+  recorded the tap (the sync time for an offline replay); no driver and no client time are shown, and there is no rows CSV yet.
+  Own `AttendanceStatus`/`AttendanceDirection` enums are mapped by name from `runs`' (a test keeps the names equal), so no `runs`
+  entity is imported. Depends on `runs`, `students` and `routes` through their services; nothing depends on it.
 - `absences` — a parent reports and cancels a child's absence for one day or a date range; a head
   of transportation lists who is absent on a given date (SCRUM-238). Shapes, endpoints and rules
   are in `docs/contracts/runs.md` (owned jointly with the `runs` module, SCRUM-232/239); build
@@ -480,6 +624,147 @@ that's the structure this codebase moved away from.
   arrival time from the same `RouteService#schedule` the route's own stops use, one read per distinct route), none when the
   child has no route — the same "no route" treatment `findStudentRoute` (`absences`) gives a
   vanished route.
+- `addressrequests` — a parent asks to change a child's pickup address and the head of transportation decides it
+  (SCRUM-269). Shapes and rules are in `docs/contracts/address-requests.md`. A new module because it has its own table
+  (`address_requests`, migration V11, no foreign keys) and two controllers (`ParentAddressRequestController`,
+  `HeadOfTransportAddressRequestController`); it reads and writes the student only through `StudentService`
+  (`findChildOf`, `getStudent`, `updateAddress`, `updateLocation`), and nothing depends on it. The student's name and
+  address and the parent's email are copied into the request, so it reads the same later. **One pending request per
+  child**: `submit` takes the same per-student advisory lock as absences (`AddressRequestRepository.lockStudent`) before
+  checking for a pending one, with a partial unique index (`status = 'PENDING'`) as the backstop. **A decision takes the
+  request's row lock** (`findLockedBySchoolIdAndId`, like a run's confirmation), so two decisions of one request run
+  one after the other and the second is a 409. `approve` runs in one transaction: it checks the student is active
+  (409, the request stays pending), saves the address through `StudentService.updateAddress` (geocoded unless the student
+  has a manual pin, exactly like the head's own edit) and, if the parent sent a pin, `updateLocation` (a manual pin),
+  then marks the request approved. `reject` never touches the student, so it works for an inactive one too. A parent
+  lists only the requests they sent for their own child. The status is stored as `PENDING`/`APPROVED`/`REJECTED` and
+  sent lower case, like a student's; the `status` filter is parsed in the controller, an unknown one a 400 on `status`.
+  Known limits are in the contract: a manual pin stays when the request has none, a request stays with the parent who
+  sent it after a re-link, no withdrawing and no notification.
+- `inbox` — a parent's inbox of what happened to their child on a run (SCRUM-267): `GET /api/parent/inbox?unread=`,
+  `GET .../unread-count`, `POST .../{id}/read`, `POST .../read-all`. Shapes and rules are in `docs/contracts/inbox.md`.
+  Its own module (table `inbox_events`, migration V12, no foreign keys); nothing depends on it and `runs` does not import
+  it. `RunService.confirm` publishes `runs.event.ConfirmationRecordedEvent` (status and direction as text, so a listener
+  imports no runs entity) **only when the confirmation row was newly inserted** (`ConfirmationRepository.insertIfMissing`
+  now returns the row count), and `InboxService.recordConfirmation` listens in that same transaction: the confirmation
+  and its entry exist together or not at all, which also means a failing listener would fail the driver's tap. The entry
+  copies the parent linked to the child at that moment, the child's name and the run's direction; a child with no parent
+  makes none. A unique key on run + student + type, with `INSERT ... ON CONFLICT DO NOTHING`, keeps a replay from making
+  a second entry. Reading is scoped by school and parent in every statement; marking read is a conditional
+  `UPDATE ... WHERE read_at IS NULL`, so a repeat keeps the first time, and another parent's entry is the same 404 as an
+  unknown one. The list is the newest 50 (there is no paging or clean-up yet); the unread count is not limited to them.
+  Notification preferences and late alerts (SCRUM-268), rules in `docs/contracts/inbox.md`: `GET`/`PUT
+  /api/parent/notification-preferences` (`NotificationPreferencesController`). One row per parent in
+  `notification_preferences` (migration V15), made by the first save
+  with one `INSERT ... ON CONFLICT DO UPDATE`; a parent with no row has the defaults, supplied by
+  `NotificationPreferencesResponse.DEFAULTS` (everything on, 10 minutes), so reading never writes. `PUT` replaces all five
+  choices (`lateAfterMinutes` 5 to 60, also a table check). Its body is read strictly (`dto/StrictScalar`: a boolean or an
+  integer exactly as JSON writes it, so `"true"`, `1`, `"10"` and `10.5` are a 400): Jackson converts those by default, and
+  turning that off is left to this request, because doing it for the application would change every other endpoint. `InboxService.recordConfirmation` asks
+  `NotificationPreferenceService.receives` before it inserts, so a type that is off makes no entry (nothing already there is
+  touched, and the driver's tap is unaffected). Late alerts: `config/LateAlertJob` (`@Scheduled` every minute after the last
+  run, not in the `test` profile, like `LocationPurge`) calls `LateAlertService.raise`, which asks
+  `RunService.waitingStopsToday` for every child still waiting on a morning run in progress with a planned time (one
+  `WaitingStop` each: the planned moment in the school's zone, and the live estimate for that stop, null unless the position
+  is `LIVE`). `runs` only reads here and knows nothing of lateness; the rule is `LateRule`: the expected time (the estimate,
+  else now) after the planned time plus the parent's minutes. So a stale or missing position never makes a delay, only the
+  clock does. `raise` skips a stop that is not late by the shortest allowed minutes (5) before looking up any parent, then
+  reads the child's parent and choices, and `InboxService.recordLate` inserts a `LATE` entry with the same
+  `insertIfMissing` as every entry (unique on run, child and type), so any number of calls, retries or instances make one.
+  One stop that fails is logged at ERROR and left for the next call; `RunService.waitingStopsToday` does the same for a
+  school. `LiveEta.arrivals` is the one chain that gives the arrival at every stop (`estimate` is its entry for one stop).
+  Known limits: morning runs only (no afternoon schedule), a run never started or not yet created is not watched, an alert is
+  never withdrawn, and the head of transportation's "run not started" alert (SCRUM-77) is not built.
+  Email delivery (SCRUM-283), rules in `docs/contracts/notification-delivery.md`: `GET /api/admin/notification-deliveries/summary?date=`
+  (ADMIN, own school, counts only). Table `notification_deliveries` (migration V16, unique `inbox_event_id`, no foreign keys; V16 also adds
+  `idx_inbox_events_created_at` on SCRUM-267's table). Email only, through `auth.service.Mailer` (so `inbox` now depends on `auth` and `users`).
+  **Rows are found, not pushed:** `NotificationDeliveryService.deliverDue` (called by `config/NotificationDeliveryJob`, every 30 s, not in the
+  `test` profile, and only when `NOTIFICATION_EMAIL_ENABLED=true`) inserts a delivery for every entry made in the last 60 minutes with one
+  `INSERT ... SELECT ... ON CONFLICT DO NOTHING`, so the driver's confirmation transaction is untouched and a mail failure can never fail a tap.
+  The service is deliberately not `@Transactional`: every repository change is one conditional statement in its own transaction and none is
+  open during `Mailer.send`. `claim` (`UPDATE ... WHERE status = 'PENDING' AND next_attempt_at <= now`) counts the attempt and is what stops two
+  instances or two ticks both sending. **At most once means against a crash:** a crash mid-send leaves a `SENDING` row that becomes `FAILED`/`INTERRUPTED` after
+  5 minutes and is never sent again; a provider that accepts the email and then times out is retried like any error, so that email can arrive twice
+  (a timeout type in `BrevoMailer` is the follow-up). Constants, not settings (as `RunLocation.LIVE_FOR`): 4 attempts, retried after 1, 5 and 15 minutes,
+  `EXPIRED` when not sent within 60 minutes of the entry (the same 60 as the look-back, so turning the sender on never emails older entries), batch of 20.
+  Every exception from `Mailer.send` is retryable (no permanent-vs-transient split: that is a follow-up in `BrevoMailer`, and the bound caps what a
+  rejected address costs at 3 more calls). The parent, their enabled account, their choice and that the child is still linked to that parent are re-checked at send time (`SKIPPED`
+  `NO_RECIPIENT`/`PREFERENCE_OFF`; a child moved to another parent after the tap keeps the entry with the first parent but sends no email); the child's first name is read then with `StudentService.getStudent`, because the entry stores only the full name.
+  `NotificationDeliveryProperties` (`wassel.notifications.email.enabled`, `daily-cap`, default 150): the cap is counted from the table
+  (the `attempts` of every delivery but a `SKIPPED` one, claimed since midnight in the school's zone, across the whole deployment, because the provider's limit is per account;
+  assumed 300 a day on Brevo's free plan, unverified), and a due delivery over it is `SKIPPED`/`DAILY_CAP`. The cap check and the `claim` run in one short transaction under a Postgres advisory lock (`lockForCap`), so two instances cannot both take the last attempt; entries are sent oldest first (`discover` sets `next_attempt_at` from the entry's time). `deliverDue` never throws: a failure outside one delivery is logged as an error with the class only. The three scheduled jobs get `spring.task.scheduling.pool.size: 3` so a slow provider cannot hold up the late alerts. **Privacy:** the email has the first name,
+  the type, the school-local time and a link (`DeliveryEmail`, pinned by `docs/contracts/samples/notification-delivery/email-picked-up.txt`); logs hold
+  the delivery id, the entry id, the attempt and the exception's class only, never `e.getMessage()` (an SMTP error can hold the recipient) or the
+  exception itself. No Micrometer and no new actuator endpoint (`HealthEndpointTests` stays): the summary is the monitoring (and, since SCRUM-290, `monitoring` counts the sends). Tests use a
+  `RecordingMailer` (a real class that stands in for the provider and can refuse) through `DeliverySupport`, which empties the outbox and the inbox
+  first because the sender looks at every school's entries. Known limits: see the contract (at most once against a crash only, a rejected address is retried, the cap counts attempts, English plain text, no unsubscribe link).
+- `monitoring` — the platform health numbers for the admin (SCRUM-290): `GET /api/admin/metrics` (ADMIN). Shapes, rules and sample in
+  `docs/contracts/admin-metrics.md`. A **leaf module** (imports no other module), so `auth` and `inbox` call
+  `service/OperationalMetrics` without a cycle. It is our own small counter, not Micrometer/actuator: the only actuator endpoint stays
+  `/actuator/health`. `config/RequestMetricsFilter` is the outermost servlet filter (`HIGHEST_PRECEDENCE + 10`, before Spring Security) and times
+  every request with `System.nanoTime`: 5xx (or an exception, counted as 500) and 429 are counted, the latest 2,000 times feed an exact
+  nearest-rank p95, `/actuator/*` and the metrics path are skipped, and failed sign-ins are counted from the answers (401 on login, 400 on
+  2FA verify), so no other module needs a hook for them. `AuthService` calls `accountLocked()` where it logs a lock, and
+  `NotificationDeliveryService` calls `notificationSent()` after a send and `notificationsFailed(n)` where a delivery ends `FAILED`
+  (given up, expired, interrupted). **In memory: resets on a restart or redeploy, one instance only**, and the answer says so
+  (`since`, `resetsOnRestart`). No admin page yet (a stretch of the ticket). Tests: `OperationalMetricsTests`,
+  `RequestMetricsFilterTests`, `AdminMetricsControllerTests` (roles and a scripted run), and a row in `RoleAccessMatrixTests`.
+  **Request log (SCRUM-305):** `config/RequestLogFilter` (`HIGHEST_PRECEDENCE + 5`, outside the metrics filter and Spring Security) gives every
+  request an ID (rules and fields: README "Logs") and writes one INFO line per request; `service/RequestLogContext` (in the service layer so other modules reach it the usual way) owns the MDC keys
+  (`http.request.id`, `user.id`, `user.roles`) with `begin`/`clear`, so a new key is cleared with the others (never `MDC.clear()`);
+  `JwtAuthenticationFilter` adds the user through `RequestLogContext.signedIn` (an id and a role, never an email). `ActuatorPaths` is the one
+  "is this actuator" rule shared with `RequestMetricsFilter`. `X-Request-Id` is in the CORS exposed headers, not the allowed ones. An exception that
+  escapes the whole chain is logged by the filter at ERROR with the ID (Tomcat's own ERROR for it comes after the MDC is cleared). Known limits: a client-sent
+  ID is kept as is, so it is not unique; requests Tomcat rejects itself have no ID or line; lines logged during Tomcat's `/error` re-dispatch and on other threads
+  (scheduled jobs) have no ID; the path in the line is client-chosen text. Tests: `RequestLogFilterTests`, `RequestLogTests` (real app: 401/403/404,
+  WARN correlation, user keys, secrets, validation not echoing values, parallel requests, CORS), `RequestLogRateLimitTests`, `NoGeneratedPasswordTests`.
+- `roster` — pausing and archiving a student and placing a student on the best route (SCRUM-270):
+  `PUT /api/head-of-transport/students/{id}/status`, `GET` and `POST .../students/{id}/best-route`. Shapes and rules are in
+  `docs/contracts/roster.md`. A new module because both touch the students and the routes, and `students` never imports
+  `routes`; it stores nothing and nothing depends on it. `RosterService.changeStatus` checks the change first
+  (`StudentService.requireChange`: the one refused change is archived to paused, 409), then takes a student who is
+  becoming `PAUSED` or `INACTIVE`, or who is going back to `ACTIVE` from another status (SCRUM-302: a legacy student can
+  still be a stop), off their route (`RouteService.releaseFromRoute`, which refuses, 409, a student on a bus
+  today exactly as `removeStudent` does) and sets the status, in one transaction, so a refusal never takes anyone off a
+  route and a change either happens whole or not at all. The status column's check constraint was widened to
+  `PAUSED` in V17; `INACTIVE` kept its name and means archived, so the roster filter, the frontend's `active | inactive` and
+  every `status != ACTIVE` check (adding to a route, approving an address request, route generation) already treat a paused
+  student as not active. Runs, confirmations and attendance hold plain ids, so nothing of a student's past is touched.
+  Best route (`RouteService.bestRoutes`/`placeOnBestRoute`): for each route of the school with a free seat, one travel-time
+  matrix over its pinned stops, the new pin and the school, then `RouteTimings.schedule` for every place the student could take
+  (a stop with no pin is not on the schedule, so it is only a seat); the fewest added driving minutes wins, ties by route name,
+  and a route whose first pickup would be before 06:00 whatever the place is skipped `STARTS_TOO_EARLY`, a full one `FULL`.
+  `POST` locks the chosen route (`findLockedOwned`, SCRUM-259) and works its seats and schedule out again before
+  `StudentService.assignToRouteAt` rewrites the stops as a clean 1..n, so two students cannot take the last seat. Known limits:
+  one road-provider request per route with a seat (its cache serves known pairs), the other stops keep their order, no history
+  of who paused whom, and going back to active leaves the student on no route.
+- `reports` — the head of transportation's transport totals and their CSV export over a date range (SCRUM-271):
+  `GET /api/head-of-transport/transport-totals?from=&to=` (head only) and `.../export` (head and admin, read-only, SCRUM-277:
+  the role is on each method of `HeadOfTransportReportController`, not the class, so widening one read cannot widen the other).
+  Shapes and rules are in `docs/contracts/transport-totals.md`. Stores nothing and nothing depends on it; `ReportService` reads three
+  services, each one grouped query for the whole range (no per-day loop): `RunService.dailyTotals` (runs per date
+  from `RunRepository.countByDate`, riders from `ConfirmationRepository.riderCountsByDate`),
+  `AbsenceService.countAbsentStudentsByDate` and `StudentService.countOnRoutes`. A student's status on a run is their
+  latest (highest) one, and each student counts once a day, so `total` is a sum of student-days, not different
+  students; `studentsOnRoutes` is the roster now because a run stores no roster. Every date of the range is listed
+  (zeros), the range is at most 62 days (400 on `to`), and the CSV is built from the same `TransportTotalsResponse`
+  as the JSON with a final `TOTAL` row, so the two cannot disagree. The absence query counts by an integer offset
+  from `from`, not `generate_series` over dates (that returns timestamps and would depend on the session time zone).
+  Admin overview (SCRUM-276): `GET /api/admin/transport-overview?date=` (ADMIN, `AdminTransportOverviewController`,
+  rules in `docs/contracts/admin-transport-overview.md`), one day: the day type, one row per route and direction,
+  `studentsOnRoutes` and `figures`, which is `ReportService.totals` for that one day, so it is the head's own number (each
+  student once a day, not the sum of the rows). `ReportService.overview` rejects a date after today or before `OVERVIEW_EARLIEST` (2020-01-01) (400 on `date`, through
+  `InvalidTotalsRangeException`) and takes the rows from `RunService.runsOverview`. That method is **read-only and never
+  creates a run**: it shares one private builder (`buildDay`, through `readDay`) with the head's `runsDay`, which still creates today's runs
+  first. For **today only** a direction with no run yet is listed as `NOT_STARTED` (null `RunResponse.id`; `reports` maps
+  to `OverviewRunResponse`, which has no id, date or location sharing, so the null never leaves); a past day lists only the
+  runs that exist. The read is a fixed number of statements however many routes there are: `RouteService.listRoutes` reads the vehicles, drivers
+  and student counts of all routes at once (`getOwnedVehicles`, `getOwnedDrivers`, `StudentService.countsByRoute`), and `buildDay`
+  reads every roster in one query (`listIdsOnRoutes`); the head's `GET /routes` and `GET /runs` use the same two, and
+  `AdminTransportOverviewTests.theNumberOfStatementsDoesNotGrowWithTheNumberOfRoutes` fails if a per-route read comes back. A wrong HTTP
+  method on any endpoint is a 405 with `Allow` (`GlobalExceptionHandler`), not a 500. Known limits are in the contract (a route deleted
+  during the day counts in `figures` but is not listed; rows and figures are separate reads). Tests: `AdminTransportOverviewTests`
+  (real driver, parent and head endpoints; head parity, totals parity, no write, past/future/holiday, cross-school, sample keys).
 
 ## Where things go
 
@@ -536,6 +821,12 @@ DTOs live at the API boundary. Controllers must never return entities directly
 
 ## Security
 
+- **The one other open route is `GET /actuator/health`** (SCRUM-285), for the host's health check and uptime monitors.
+  It answers `{"status":"UP"}` (or 503 `DOWN` when the database is lost) with no details, and it is the only
+  actuator endpoint exposed over HTTP (`management.endpoints.web.exposure.include: health`). The mail check is off
+  (`management.health.mail.enabled: false`) because it would open an SMTP connection that Railway blocks. It is not a
+  controller, so it has no `@PreAuthorize` and no row in the role-access table; `HealthEndpointTests` is its test.
+  Don't expose another actuator endpoint without a decision: `env`, `heapdump` and `beans` leak secrets and internals.
 - Every endpoint has a `@PreAuthorize` check (`permitAll()` for the public auth routes,
   `isAuthenticated()` for `/me`). The only public routes are `POST /api/auth/login`,
   `/api/auth/2fa/verify`, `/api/auth/2fa/resend`, `/api/auth/logout`, `/api/auth/forgot-password`
@@ -565,6 +856,11 @@ DTOs live at the API boundary. Controllers must never return entities directly
   with the stack trace. Don't add logging to individual controllers for these.
 - Output is ECS JSON (see `application.yml`), so put data in the message, not in
   free-text that needs parsing.
+- Every line on a request thread carries `http.request.id` (and `user.id`/`user.roles` when signed in) from the MDC. Never log a value
+  from a body, cookie or header, and never `e.getMessage()` of an exception that can hold personal data (a bean-validation message quotes the
+  rejected value; an HTTP client's message can quote the address or coordinates): log the exception class, field names or an id instead.
+  The one deliberate exception is `RateLimitFilter`'s first-refusal WARN, which writes the raw `X-Forwarded-For` so the proxy setup can be read off
+  the log (SCRUM-288); it is an address, once per window.
 
 ## Tests
 
@@ -579,8 +875,10 @@ anymore: don't add it back, and don't add a test that depends on a table or colu
 
 **Coverage (SCRUM-151).** JaCoCo (`jacoco-maven-plugin` in `pom.xml`) records coverage during the tests and writes an
 HTML report to `backend/target/site/jacoco/index.html` at the `verify` phase, so `./mvnw verify` produces it (plain
-`test` does not). CI uploads the folder as the `backend-coverage` artifact. It is a report only: there are no
-thresholds, so a low number never fails the build.
+`test` does not). CI uploads the folder as the `backend-coverage` artifact and prints the number in the job summary.
+**Floor (SCRUM-292):** the `check` execution of the same plugin fails `verify` when line coverage of the whole
+backend is under 94.72% (two points below the 96.72% of 2026-11-22; precision corrected by SCRUM-295). The floor is never lowered; if a change drops
+coverage, add tests. Definitions and daily readings are in `docs/quality/`.
 
 **Independent tests of Moustafa's Sprint 3 work (SCRUM-236, by Hashem)**, written from the tickets and `docs/contracts/runs.md`,
 not from the authors' own suites: `AbsenceCriteriaTests` (238), `AbsentOnRunCriteriaTests` (239),
@@ -594,6 +892,37 @@ spy each make a distinct Spring context on the shared test database; if "too man
 `hikari.maximum-pool-size` for the test profile. Run one with `sh ./mvnw test -Dtest=<Class>` (`mvnw` is not marked
 executable). Report and bugs:
 `docs/testing/SCRUM-236/`.
+
+**Independent tests of Moustafa's Sprint 4 work (SCRUM-266, by Hashem)**, from the tickets and `docs/contracts/` (inbox,
+address-requests, transport-totals and their samples), not from `ParentInboxTests`, `AddressRequestControllerTests`,
+`TransportTotalsTests` or the 268 suites: `ParentInboxCriteriaTests` (267), `AddressRequestCriteriaTests` and
+`AddressRequestGeocodingCriteriaTests` (269), `TransportTotalsCriteriaTests` (271), and `NotificationPreferencesCriteriaTests`
+and `LateAlertCriteriaTests` (268). The inbox, totals and late-alert classes extend `common/RunCriteriaSupport` (a fresh school per
+test, runs driven through the real driver and head endpoints, entries made only by the driver's confirmation); the address-request
+classes extend `CriteriaTestSupport`. Nothing under `src/main` changed and the only addition under `common/` is the 268 gate; the classes copy `inParallel` privately
+(`TODO: use common.Parallel once #156 merges`). Address-request students always carry a manual pin so an approval never reaches the real
+Nominatim; `AddressRequestGeocodingCriteriaTests` alone replaces `Geocoder` with `@MockitoBean`, which costs one more cached Spring
+context (if "too many clients" appears, see the SCRUM-236 note above). The two 268 classes have no compile-time reference to PR
+#158's code and switch themselves on through `common/Scrum268Gate` when the five classes #158 adds to `inbox` are on the classpath
+(or with `-Dpending.SCRUM-268=true`, which on plain `develop` makes them fail, to show they can); if only some of the five are there
+(a class renamed before the merge) the gate throws and both suites fail loudly instead of skipping for ever (`Scrum268GateTests`). The late job has no HTTP trigger, so they call
+its `raise()` through the application context by name, and a missing class, bean or method fails the test instead of skipping it.
+When #158 merges, delete `Scrum268Gate`, `Scrum268GateTests` and the `@EnabledIf` line in both classes, and check that both report `Skipped: 0`. One known finding stays as a test behind
+`-Dknown-bug.SCRUM-268-coercion=true` (wrong-typed preference values are accepted); the other (an empty `?from=` counts as omitted) was settled by the contract in SCRUM-276 and `TransportTotalsCriteriaTests.anEmptyDateCountsAsNotGiven` runs in CI. Run one with `sh ./mvnw test -Dtest=<Class>`. Report and bugs: `docs/testing/SCRUM-266/`.
+
+**Independent tests of the notification delivery (SCRUM-283, for Moustafa's S4-12 suite)**: the author's suites are
+`NotificationDeliveryTests`, `NotificationDeliveryCapTests` (`inbox/service`), `NotificationDeliveryJobTests` (`inbox/config`) and
+`AdminNotificationDeliveryControllerTests`. The sender has no HTTP trigger, so independent tests call `NotificationDeliveryService.deliverDue()` by
+name and read the mail through a stand-in `Mailer`; rules to challenge from the contract alone: no second email across repeats, replays and
+parallel senders, the cap across Beirut midnight, privacy of logs and the summary, the preference re-check, the 60-minute window and at-most-once.
+
+**Independent tests of Hashem's Sprint 4 work (SCRUM-272, by Moustafa)**, written from the tickets and `docs/contracts/runs.md`, not
+from the authors' own suites: `LiveLocationCriteriaTests` (261), `LiveEtaCriteriaTests` (262), `OfflineReplayCriteriaTests` (263) and
+`DriverReassignmentCriteriaTests` (264), all in `runs/controller`, on `common/LiveRunCriteriaSupport` (a started three-stop trip, the
+location calls, what a parent and the head read, `together` to release requests at the same instant) over `RunCriteriaSupport`. The
+features they test (SCRUM-261 to 264) are all on `develop`, so every suite runs. `LocationRetentionCriteriaTests` (in `runs/config`) reads the
+stored position, the one place that is not an HTTP answer, because an old position is simply not shown. One finding is kept behind `-Dknown-bug.SCRUM-261-coercion=true` (a text for a number,
+or `"true"` and `1` for consent, are converted). Report and bugs: `docs/testing/SCRUM-272/`.
 
 Tests mirror the main package structure: a test for
 `main/java/com/wassel/backend/schools/controller/SchoolSettingsController.java`

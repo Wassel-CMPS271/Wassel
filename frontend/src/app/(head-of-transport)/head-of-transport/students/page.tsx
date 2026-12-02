@@ -1,10 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig } from "framer-motion";
-import { getRouteAssignments, type RouteAssignment, type RouteAssignments } from "@/lib/api/routes";
-import { addStudentWithAddress, getStudents, importStudents, matchesFilters, setStudentLocation, updateStudentAddress, type ImportRowResult, type NewStudent, type NewStudentWithAddress, type Student } from "@/lib/api/students";
+import { addressRequestsApi } from "@/lib/api/addressRequests";
+import { getParents, type Parent } from "@/lib/api/parents";
+import type { BestRoutePlacement } from "@/lib/api/roster";
+import { getRouteAssignments, type Route, type RouteAssignment, type RouteAssignments } from "@/lib/api/routes";
+import { addStudentWithAddress, getStudents, importStudents, matchesFilters, setStudentLocation, updateStudentAddress, STUDENT_STATUS_LABELS, type ImportResult, type ImportRow, type NewStudentWithAddress, type Student } from "@/lib/api/students";
 import { AddStudentForm } from "./AddStudentForm";
+import { AddressRequestsSection } from "./AddressRequestsSection";
 import { ImportStudentsForm } from "./ImportStudentsForm";
 import { StudentFilters, type RouteFilterValue, type RoutesStatus, type StatusFilterValue } from "./StudentFilters";
 import { StudentListItem } from "./StudentListItem";
@@ -45,6 +49,19 @@ export default function StudentsPage() {
   const [routeData, setRouteData] = useState<RouteAssignments>({ routes: [], byStudent: new Map() });
   const [routesStatus, setRoutesStatus] = useState<RoutesStatus>("loading");
 
+  // The student whose status changed last. Whether the current filters now
+  // hide them is worked out at render time from the latest students and
+  // routes, so an answer that lands while the routes load can't go stale.
+  const [lastStatusChange, setLastStatusChange] = useState<{ studentId: string } | null>(null);
+  // Set by a status change, so the hidden row's focus moves once, not on
+  // every later filter change.
+  const focusAfterStatusChangeRef = useRef(false);
+  const selectedStatusFilterRef = useRef<HTMLButtonElement>(null);
+
+  // null until the parents load; stays null if they fail, so the rows keep
+  // saying "Linked"/"Not assigned" instead of an email.
+  const [parentsById, setParentsById] = useState<Map<string, Parent> | null>(null);
+
   useEffect(() => {
     const handle = setTimeout(() => setDebouncedQuery(searchInput), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(handle);
@@ -64,6 +81,27 @@ export default function StudentsPage() {
         .filter((s) => matchesRouteFilter(s, routeFilter, routeData.byStudent)),
     [students, debouncedQuery, statusFilter, gradeFilter, routeFilter, routeData],
   );
+
+  // Announces a student leaving the filtered list after a status change, so
+  // a head of transport who just paused/archived someone isn't left
+  // wondering where the row went.
+  const changedStudent = lastStatusChange
+    ? students.find((s) => s.id === lastStatusChange.studentId)
+    : undefined;
+  const changedStudentHidden =
+    changedStudent !== undefined && !filteredStudents.some((s) => s.id === changedStudent.id);
+  const filterAnnouncement =
+    changedStudent && changedStudentHidden
+      ? `${changedStudent.firstName} ${changedStudent.lastName} is now ${STUDENT_STATUS_LABELS[changedStudent.status]} and is hidden by the current filter.`
+      : "";
+
+  // The row (and the button that had focus) is gone: put focus on the
+  // selected status filter, which is always there, instead of <body>.
+  useEffect(() => {
+    if (!focusAfterStatusChangeRef.current) return;
+    focusAfterStatusChangeRef.current = false;
+    if (changedStudentHidden) selectedStatusFilterRef.current?.focus();
+  }, [lastStatusChange, changedStudentHidden]);
 
   const isFiltering =
     debouncedQuery.trim() !== "" ||
@@ -100,10 +138,42 @@ export default function StudentsPage() {
     }
   }, []);
 
+  // After an address-request approval: approval writes the requested address
+  // (and, if it carried a pin, the student's pin) on the student in the same
+  // backend transaction, so the roster must refresh to show it. Also after a
+  // CSV import, so what the head sees is the server's list (the import
+  // contract). Runs without the loading skeleton so the roster (and anything
+  // open on its rows) stays visible, and a failure here never replaces the
+  // roster with the error state, just a toast.
+  const reloadStudentsInBackground = useCallback(
+    async (failureNotice = "Couldn't refresh the roster after the approval. Please reload the page.") => {
+      try {
+        const data = await getStudents();
+        setStudents(data);
+        setLoadError(undefined);
+      } catch {
+        pushToast(failureNotice);
+      }
+    },
+    [pushToast],
+  );
+
+  // Loaded in parallel with the roster, like the routes: a failure never
+  // blocks the roster, the rows just fall back to "Linked"/"Not assigned".
+  const loadParents = useCallback(async () => {
+    try {
+      const parents = await getParents();
+      setParentsById(new Map(parents.map((parent) => [parent.id, parent])));
+    } catch {
+      setParentsById(null);
+    }
+  }, []);
+
   useEffect(() => {
     loadStudents();
     loadRouteData("loading");
-  }, [loadStudents, loadRouteData]);
+    loadParents();
+  }, [loadStudents, loadRouteData, loadParents]);
 
   async function handleAdd(data: NewStudentWithAddress) {
     const { student, addressSaved } = await addStudentWithAddress(data);
@@ -128,16 +198,76 @@ export default function StudentsPage() {
     pushToast(`Pickup location updated for ${updated.firstName} ${updated.lastName}.`);
   }
 
-  async function handleImport(rows: NewStudent[]): Promise<ImportRowResult[]> {
-    const results = await importStudents(rows);
-    const added = results
-      .filter((result): result is Extract<ImportRowResult, { status: "success" }> => result.status === "success")
-      .map((result) => result.student);
-    if (added.length > 0) {
-      setStudents((prev) => [...prev, ...added]);
-      pushToast(`${added.length} student${added.length === 1 ? "" : "s"} imported.`);
+  // Pause/archive/resume/restore: the server already applied the change, so
+  // this only reconciles local state, no reload. Pausing or archiving also
+  // takes the student off their route (in the same backend transaction), so
+  // their entry in routeData.byStudent is dropped right here, same as the
+  // route line updates after a removeStudent elsewhere in the app. Both
+  // updates are functional: this runs after the PUT, by when the routes may
+  // have loaded or another row may have been placed.
+  function handleStatusChanged(updated: Student) {
+    setStudents((prev) => prev.map((student) => (student.id === updated.id ? updated : student)));
+    if (updated.status !== "active") {
+      setRouteData((prev) => {
+        if (!prev.byStudent.has(updated.id)) return prev;
+        const byStudent = new Map(prev.byStudent);
+        byStudent.delete(updated.id);
+        return { ...prev, byStudent };
+      });
     }
-    return results;
+    focusAfterStatusChangeRef.current = true;
+    setLastStatusChange({ studentId: updated.id });
+  }
+
+  // A filter or the search moving on is the head of transport's own next
+  // action: the announcement about the student the *previous* action hid is
+  // no longer about what's on screen, so it goes. Changing status doesn't
+  // call this, so the announcement survives the student's own row leaving.
+  function clearStatusChangeAnnouncement() {
+    focusAfterStatusChangeRef.current = false;
+    setLastStatusChange(null);
+  }
+
+  function handleQueryChange(value: string) {
+    setSearchInput(value);
+    clearStatusChangeAnnouncement();
+  }
+
+  function handleStatusFilterChange(value: StatusFilterValue) {
+    setStatusFilter(value);
+    clearStatusChangeAnnouncement();
+  }
+
+  function handleGradeFilterChange(value: string) {
+    setGradeFilter(value);
+    clearStatusChangeAnnouncement();
+  }
+
+  function handleRouteFilterChange(value: RouteFilterValue) {
+    setRouteFilter(value);
+    clearStatusChangeAnnouncement();
+  }
+
+  // A best-route placement: update the row's route line in place and keep
+  // the route filter's assignments consistent, without refetching anything.
+  function handlePlaced(studentId: string, route: Route, placement: BestRoutePlacement) {
+    setRouteData((prev) => {
+      const byStudent = new Map(prev.byStudent);
+      byStudent.set(studentId, { routeId: route.id, routeName: route.name });
+      return { ...prev, byStudent };
+    });
+    pushToast(`Placed on ${route.name} as stop ${placement.position}, pickup ${placement.arrivalTime}.`);
+  }
+
+  // The roster is reloaded from the server rather than built from the import's answer, so it shows exactly what
+  // was saved (and anything another head added meanwhile). The results step does not wait for the reload.
+  async function handleImport(rows: ImportRow[]): Promise<ImportResult> {
+    const outcome = await importStudents(rows);
+    if (outcome.created > 0) {
+      pushToast(`${outcome.created} student${outcome.created === 1 ? "" : "s"} imported.`);
+      void reloadStudentsInBackground("Couldn't refresh the roster after the import. Please reload the page.");
+    }
+    return outcome;
   }
 
   return (
@@ -160,6 +290,13 @@ export default function StudentsPage() {
             <AddStudentForm onAdd={handleAdd} />
           </div>
         </header>
+
+        <AddressRequestsSection
+          api={addressRequestsApi}
+          onApproved={() => {
+            void reloadStudentsInBackground();
+          }}
+        />
 
         <section aria-labelledby="student-list-heading">
           <div className="flex items-center" style={{ gap: spacing.sm, marginBottom: spacing.sm }}>
@@ -200,27 +337,37 @@ export default function StudentsPage() {
           )}
 
           {loadError && (
-            <p role="alert" style={{ color: colors.error[500] }}>
-              {loadError}
-            </p>
+            <div className="flex flex-col items-start" style={{ gap: spacing.sm }}>
+              <p role="alert" className="text-sm" style={{ color: colors.error[500] }}>
+                {loadError}
+              </p>
+              <Button variant="secondary" onClick={loadStudents}>
+                Try again
+              </Button>
+            </div>
           )}
 
           {!isLoading && !loadError && students.length > 0 && (
             <StudentFilters
               query={searchInput}
-              onQueryChange={setSearchInput}
+              onQueryChange={handleQueryChange}
               status={statusFilter}
-              onStatusChange={setStatusFilter}
+              onStatusChange={handleStatusFilterChange}
               grade={gradeFilter}
-              onGradeChange={setGradeFilter}
+              onGradeChange={handleGradeFilterChange}
               grades={grades}
               route={routeFilter}
-              onRouteChange={setRouteFilter}
+              onRouteChange={handleRouteFilterChange}
               routes={routeData.routes}
               routesStatus={routesStatus}
               onRetryRoutes={() => loadRouteData("retrying")}
+              selectedStatusRef={selectedStatusFilterRef}
             />
           )}
+
+          <p role="status" className="text-sm" style={{ color: darkTheme.text.secondary }}>
+            {filterAnnouncement}
+          </p>
 
           {!isLoading && !loadError && students.length === 0 && (
             <div
@@ -283,6 +430,7 @@ export default function StudentsPage() {
                     setStatusFilter("all");
                     setGradeFilter("all");
                     setRouteFilter("all");
+                    clearStatusChangeAnnouncement();
                   }}
                   style={{ marginTop: spacing.sm }}
                 >
@@ -304,12 +452,15 @@ export default function StudentsPage() {
                     key={student.id}
                     student={student}
                     routeAssignment={routesStatus === "ready" ? routeData.byStudent.get(student.id) ?? null : undefined}
+                    parent={parentsById && student.parentUserId ? parentsById.get(student.parentUserId) : undefined}
                     onLinked={(updated) => {
                       setStudents(prev => prev.map(item => item.id === updated.id ? updated : item));
                       pushToast(`Parent updated for ${updated.firstName} ${updated.lastName}.`);
                     }}
                     onUpdateAddress={handleUpdateAddress}
                     onUpdateLocation={handleUpdateLocation}
+                    onStatusChanged={handleStatusChanged}
+                    onPlaced={handlePlaced}
                   />
                 ))}
               </AnimatePresence>

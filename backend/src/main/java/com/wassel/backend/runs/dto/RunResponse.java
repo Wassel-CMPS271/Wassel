@@ -15,7 +15,9 @@ import java.util.UUID;
 
 /**
  * One route, one direction, one date (docs/contracts/runs.md). {@code stops} is left out of the JSON
- * when null, which is the contract's {@code RunSummary}: the head of transportation's list.
+ * when null, which is the contract's {@code RunSummary}: the head of transportation's list. {@code id} is null only in a
+ * row {@code RunService#runsOverview} makes for a direction whose run does not exist yet; the {@code reports} module
+ * drops the id before anything is sent.
  */
 public record RunResponse(
 		UUID id,
@@ -29,5 +31,6 @@ public record RunResponse(
 		RouteVehicleSummary vehicle,
 		RouteDriverSummary driver,
 		RunCountsResponse counts,
+		boolean locationSharing,
 		@JsonInclude(JsonInclude.Include.NON_NULL) List<RunStopResponse> stops) {
 }

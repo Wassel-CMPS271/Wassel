@@ -4,9 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-// SCRUM-255: sample data until the backend endpoints (SCRUM-233, SCRUM-239) are merged. To go live, import the
-// same two names from "@/lib/api/runs" and delete runsSample.ts and __fixtures__/runs/.
-import { getAbsentStudents, getRunsDay } from "@/lib/api/runsSample";
+import { getAbsentStudents, getRunsDay } from "@/lib/api/runs";
 import type { AbsentStudent, RunState, RunSummary, RunsDay } from "@/lib/api/runs";
 import { colors, darkTheme, radius, sizing, spacing } from "@/styles/tokens";
 

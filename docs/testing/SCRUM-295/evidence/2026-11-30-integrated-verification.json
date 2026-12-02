@@ -1,0 +1,583 @@
+{
+  "date": "2026-11-30",
+  "source": "dc9bfbcd60dfd178c2b27ee44d8f35438302c971",
+  "develop": "adab091ba6785ee89e838721f2eea1718a08d1ef",
+  "gitWorktree": true,
+  "branch": "test/SCRUM-295-independent-s5-checks",
+  "metrics": {
+    "fixCommit": "07fbf15fa38d676c24e43abdb8906350af9abf70",
+    "runId": 46431878823,
+    "jobId": 141893487161,
+    "totals": {
+      "tests": 17,
+      "passed": 17,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "results": [
+      {
+        "name": "independent.scrum295.IndependentAdminMetricsCriteriaTests",
+        "cases": [
+          {
+            "name": "responseIsAggregateOnlyAndHealthIsTheOnlyPublicActuatorPath",
+            "status": "passed"
+          },
+          {
+            "name": "everyOtherRoleAndSignedOutCallerIsRefusedWithoutMetricData",
+            "status": "passed"
+          },
+          {
+            "name": "anActualAccountLockIsCountedOnceAndLaterRefusalsAreOnlyFailedSignIns",
+            "status": "passed"
+          },
+          {
+            "name": "scriptedHttpStatusesAndFailedLoginsProduceExactCounterDeltas",
+            "status": "passed"
+          }
+        ],
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 4
+      },
+      {
+        "name": "independent.scrum295.IndependentNotificationMetricsCriteriaTests",
+        "cases": [
+          {
+            "name": "exhaustedRetriesCountOneFailureOnlyWhenTheDeliveryFinallyEnds",
+            "status": "passed"
+          },
+          {
+            "name": "expiredPendingDeliveryCountsOneFinalFailureRatherThanAnotherSend",
+            "status": "passed"
+          },
+          {
+            "name": "mutedDeliveryIsSkippedWithoutIncrementingSentOrFailed",
+            "status": "passed"
+          },
+          {
+            "name": "interruptedInFlightDeliveryCountsOneFinalFailureWithoutCallingMail",
+            "status": "passed"
+          },
+          {
+            "name": "aRetryThenSuccessCountsOneSentAndNoFinalFailure",
+            "status": "passed"
+          }
+        ],
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 5
+      },
+      {
+        "name": "independent.scrum295.IndependentRequestMetricsCriteriaTests",
+        "cases": [
+          {
+            "name": "nearestRankIsInMillisecondsAndUsesOnlyTheLatestTwoThousand",
+            "status": "passed"
+          },
+          {
+            "name": "genuineActuatorPathsAndMetricsReadsAreExcluded",
+            "status": "passed"
+          },
+          {
+            "name": "aNewInstanceResetsAllCountersRatherThanClaimingLifetimeTotals",
+            "status": "passed"
+          },
+          {
+            "name": "aLookalikePrefixIsNotAnActuatorEndpointAndMustBeCounted",
+            "status": "passed"
+          },
+          {
+            "name": "finishedResponsesClassifyServerErrorsAnd429Separately",
+            "status": "passed"
+          },
+          {
+            "name": "emptyCountersUseNullRatesAndDiscloseRestart",
+            "status": "passed"
+          },
+          {
+            "name": "notificationOutcomeArithmeticUsesFinalFailuresAndFractionUnits",
+            "status": "passed"
+          },
+          {
+            "name": "failedSignInsAreOnlyTheDocumentedPostResponses",
+            "status": "passed"
+          }
+        ],
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 8
+      }
+    ],
+    "artifact": {
+      "kind": "metrics",
+      "artifactId": 15384999316,
+      "zipSha256": "0c3f4881cdbdd6eb6f2059653b304a6570ba340b79bf617d4728b3dbcfb3cd0e",
+      "member": "scrum295-notification-results.json"
+    },
+    "postgresql": "16.16",
+    "flywayMigrations": 18,
+    "flywayVersion": 18
+  },
+  "controls": {
+    "passed": 93,
+    "failed": 0,
+    "skipped": 0,
+    "exitCode": 0,
+    "durationMillis": 3359.28
+  },
+  "coverage": {
+    "source": "dc9bfbcd60dfd178c2b27ee44d8f35438302c971",
+    "runId": 46431888939,
+    "artifacts": [
+      {
+        "kind": "backend",
+        "artifactId": 15385996967,
+        "zipSha256": "0f47ec7acecd1ccbe6a60a65469732a1fc73382415771d9fca929b273359d168",
+        "member": "jacoco.xml"
+      },
+      {
+        "kind": "frontend",
+        "artifactId": 15384894023,
+        "zipSha256": "c78575fe0f6445c9c978ae7cf4416018231d5edaac3c3d47c0272a4949192df7",
+        "member": "coverage-summary.json"
+      }
+    ],
+    "contract": {
+      "backend": {
+        "metric": "LINE",
+        "baseline": 96.72,
+        "floor": 94.7
+      },
+      "frontend": {
+        "metric": "lines",
+        "baseline": 88.58,
+        "floor": 86.6
+      }
+    },
+    "backend": {
+      "covered": 3751,
+      "missed": 123,
+      "total": 3874,
+      "percent": 96.82498709344347
+    },
+    "frontend": {
+      "total": 5297,
+      "covered": 4906,
+      "skipped": 0,
+      "pct": 92.61,
+      "exactPercent": 92.6184632811025
+    },
+    "nativeFloorsPass": true,
+    "dailyDates": [
+      "2026-11-22"
+    ],
+    "priorActualNativeRejectionEvidenceRetained": true,
+    "newNegativeControlRun": false,
+    "strictPolicy": {
+      "pass": false,
+      "error": "backend floor must not be below Day 1 baseline minus 2 percentage points",
+      "minimumBackendFloor": 94.72
+    }
+  },
+  "load": {
+    "newRun": false,
+    "authorSummaries": [
+      {
+        "path": "docs/testing/SCRUM-293/summary-2026-11-22-sunday.json",
+        "sha256": "e95447a5cc19ff763331541685d5e2f082ee6b59a09a49bdfae1f1b070f8f977",
+        "audit": {
+          "requests": 37766,
+          "checks": [
+            {
+              "name": "p95 under 1000 ms",
+              "actual": 5.61617375,
+              "pass": true
+            },
+            {
+              "name": "zero HTTP 5xx",
+              "actual": 0,
+              "pass": true
+            },
+            {
+              "name": "40-50 requests/sec achieved",
+              "actual": 55.539703082444,
+              "pass": false
+            },
+            {
+              "name": "300 peak active VUs",
+              "actual": 302,
+              "pass": true
+            },
+            {
+              "name": "10 minutes measured",
+              "actual": null,
+              "pass": false
+            }
+          ],
+          "complete": false,
+          "missing": [
+            "actual duration",
+            "backend-only steady request rate"
+          ],
+          "pass": false,
+          "observations": {
+            "aggregateRequestsPerSecond": 55.539703082444,
+            "backendSteadyRequestsPerSecond": null,
+            "parentActors": null,
+            "driverActors": null,
+            "completedBurst": null,
+            "steadyP95Millis": 5.02672475,
+            "passwordP95Millis": null,
+            "codeP95Millis": null,
+            "signInP95Millis": null,
+            "failedSignIns": 0,
+            "failedRequestRate": 0,
+            "failedChecks": 0
+          },
+          "scope": "Aggregate HTTP metrics may include setup and mail-stub calls. Peak VUs do not alone prove 300 sustained users. Duration is never inferred from count/rate or intended configuration."
+        }
+      },
+      {
+        "path": "docs/testing/SCRUM-293/summary-2026-11-23-monday.json",
+        "sha256": "3b68d9c994e7dfb1fdb72a83d74447266cf591a1281d28e05e9bf9fedff59855",
+        "audit": {
+          "requests": 37189,
+          "checks": [
+            {
+              "name": "p95 under 1000 ms",
+              "actual": 11.024420599999978,
+              "pass": true
+            },
+            {
+              "name": "zero HTTP 5xx",
+              "actual": 0,
+              "pass": true
+            },
+            {
+              "name": "40-50 requests/sec achieved",
+              "actual": 54.816043867147,
+              "pass": false
+            },
+            {
+              "name": "300 peak active VUs",
+              "actual": 302,
+              "pass": true
+            },
+            {
+              "name": "10 minutes measured",
+              "actual": null,
+              "pass": false
+            }
+          ],
+          "complete": false,
+          "missing": [
+            "actual duration",
+            "backend-only steady request rate"
+          ],
+          "pass": false,
+          "observations": {
+            "aggregateRequestsPerSecond": 54.816043867147,
+            "backendSteadyRequestsPerSecond": null,
+            "parentActors": null,
+            "driverActors": null,
+            "completedBurst": null,
+            "steadyP95Millis": 9.2225296,
+            "passwordP95Millis": null,
+            "codeP95Millis": null,
+            "signInP95Millis": null,
+            "failedSignIns": 0,
+            "failedRequestRate": 0,
+            "failedChecks": 0
+          },
+          "scope": "Aggregate HTTP metrics may include setup and mail-stub calls. Peak VUs do not alone prove 300 sustained users. Duration is never inferred from count/rate or intended configuration."
+        }
+      },
+      {
+        "path": "docs/testing/SCRUM-293/summary-2026-11-23-monday-run3.json",
+        "sha256": "ff7798042823cbd77fb6234a004acfb83973877030a80dfbc90f3245eb844c6a",
+        "audit": {
+          "requests": 37240,
+          "checks": [
+            {
+              "name": "p95 under 1000 ms",
+              "actual": 9.895603799999998,
+              "pass": true
+            },
+            {
+              "name": "zero HTTP 5xx",
+              "actual": 0,
+              "pass": true
+            },
+            {
+              "name": "40-50 requests/sec achieved",
+              "actual": 54.85227258632939,
+              "pass": false
+            },
+            {
+              "name": "300 peak active VUs",
+              "actual": 302,
+              "pass": true
+            },
+            {
+              "name": "10 minutes measured",
+              "actual": null,
+              "pass": false
+            }
+          ],
+          "complete": false,
+          "missing": [
+            "actual duration",
+            "backend-only steady request rate"
+          ],
+          "pass": false,
+          "observations": {
+            "aggregateRequestsPerSecond": 54.85227258632939,
+            "backendSteadyRequestsPerSecond": null,
+            "parentActors": null,
+            "driverActors": null,
+            "completedBurst": null,
+            "steadyP95Millis": 8.813280999999996,
+            "passwordP95Millis": 875.738314,
+            "codeP95Millis": 3.597977,
+            "signInP95Millis": 878.801368,
+            "failedSignIns": 0,
+            "failedRequestRate": 0,
+            "failedChecks": 0
+          },
+          "scope": "Aggregate HTTP metrics may include setup and mail-stub calls. Peak VUs do not alone prove 300 sustained users. Duration is never inferred from count/rate or intended configuration."
+        }
+      }
+    ],
+    "dailyAuthEmailCap": 120,
+    "requiredInitialActors": 300,
+    "burstSignIns": 100,
+    "passwordAndWholeSigninScriptThresholdMs": 3000,
+    "jiraThresholdMs": 1000,
+    "historicalPostH": {
+      "full": {
+        "source": "cab56d67dabe1acf69884607c87bf936c92309e4",
+        "authEmailRows": 120,
+        "nativeExit": 99
+      },
+      "burst": {
+        "source": "cab56d67dabe1acf69884607c87bf936c92309e4",
+        "p95Millis": 1217.2910960000002,
+        "observed": {
+          "completedIterations": 100,
+          "elapsedMs": 60324,
+          "lastArrivalMs": 59401
+        },
+        "serverErrors": 0,
+        "passed": false
+      },
+      "isCurrentDevelopMeasurement": false
+    }
+  },
+  "monitoring": {
+    "pr": 193,
+    "merged": true,
+    "mergeCommit": "bab1e650de7d3ba4368e5205979c7bbac99494c0",
+    "jiraStatus": "Done",
+    "publicReads": {
+      "scope": "Five bounded read-only public GETs; no sign-ins, load, alerts or outage induced",
+      "results": [
+        {
+          "kind": "status-page",
+          "url": "https://stats.uptimerobot.com/0oDCmNKnPa",
+          "checkedAtUtc": "2026-11-30T13:09:36.403307+00:00",
+          "status": 200,
+          "contentType": "text/html; charset=utf-8",
+          "bytesRead": 29826,
+          "elapsedMs": 1053,
+          "checkedAtBeirut": "2026-11-30T15:09:36.403307+02:00"
+        },
+        {
+          "kind": "monitors",
+          "url": "https://stats.uptimerobot.com/api/getMonitorList/0oDCmNKnPa",
+          "checkedAtUtc": "2026-11-30T13:09:36.404017+00:00",
+          "status": 200,
+          "contentType": "application/json",
+          "bytesRead": 28148,
+          "elapsedMs": 1232,
+          "checkedAtBeirut": "2026-11-30T15:09:36.404017+02:00"
+        },
+        {
+          "kind": "events",
+          "url": "https://stats.uptimerobot.com/api/getEventFeed/0oDCmNKnPa",
+          "checkedAtUtc": "2026-11-30T13:09:36.405625+00:00",
+          "status": 200,
+          "contentType": "application/json",
+          "bytesRead": 134,
+          "elapsedMs": 963,
+          "checkedAtBeirut": "2026-11-30T15:09:36.405625+02:00"
+        },
+        {
+          "kind": "health",
+          "url": "https://wassel-production-a0724bec.up.railway.app/actuator/health",
+          "checkedAtUtc": "2026-11-30T13:09:36.406003+00:00",
+          "status": 200,
+          "contentType": "application/vnd.spring-boot.actuator.v3+json",
+          "bytesRead": 49,
+          "body": {
+            "groups": [
+              "liveness",
+              "readiness"
+            ],
+            "status": "UP"
+          },
+          "strictStatusOnly": false,
+          "componentDetailsPresent": false,
+          "elapsedMs": 770,
+          "checkedAtBeirut": "2026-11-30T15:09:36.406003+02:00"
+        },
+        {
+          "kind": "frontend",
+          "url": "https://wassel-sooty.vercel.app",
+          "checkedAtUtc": "2026-11-30T13:09:36.406636+00:00",
+          "status": 200,
+          "contentType": "text/html; charset=utf-8",
+          "bytesRead": 57450,
+          "elapsedMs": 707,
+          "checkedAtBeirut": "2026-11-30T15:09:36.406636+02:00"
+        }
+      ]
+    },
+    "monitors": [
+      {
+        "id": 804836042,
+        "name": "wassel-production-a0724bec.up.railway.app",
+        "status": "success",
+        "targetUrl": null,
+        "createdAt": "2026-11-28 04:29:40",
+        "creationTimezone": "unspecified by feed",
+        "lastDowntime": null
+      },
+      {
+        "id": 804836043,
+        "name": "wassel-sooty.vercel.app",
+        "status": "success",
+        "targetUrl": null,
+        "createdAt": "2026-11-28 04:30:30",
+        "creationTimezone": "unspecified by feed",
+        "lastDowntime": null
+      }
+    ],
+    "incidentCount": 0,
+    "settingsAndContactsVerified": false,
+    "alertReceiptsVerified": false,
+    "externalDisposableOutageAndCountedRecoveryVerified": false,
+    "ownerPrHead": "9551e4a973ec8829fdbefacde5305e5632f8e548",
+    "mergedAt": "2026-11-29T18:09:44Z"
+  },
+  "health": {
+    "publishedRequirement": "Public health status UP with no components/details; other actuator endpoints private. README now explicitly describes status UP within the body.",
+    "legacyExactStatusOnlyCheckChanged": false,
+    "observed": {
+      "status": 200,
+      "body": {
+        "groups": [
+          "liveness",
+          "readiness"
+        ],
+        "status": "UP"
+      },
+      "hasInternalDetails": false
+    },
+    "legacyComparisonPass": false,
+    "verdict": "The normal privacy assertion passes; the unchanged legacy exact-key assertion still fails on groups. README wording is clarified, so this needs verifier/contract reconciliation, not a proven component-data leak."
+  },
+  "unrelatedFrontend": {
+    "runId": 46431878882,
+    "jobId": 141893486874,
+    "file": "frontend/src/app/(head-of-transport)/head-of-transport/routes/[routeId]/page.test.tsx",
+    "test": "picks a card up with Space on its handle and cancels with Escape",
+    "line": 311,
+    "ci": {
+      "passed": 2139,
+      "failed": 1,
+      "expectedFailure": 1,
+      "skipped": 5
+    },
+    "localSelectedRepeat": {
+      "failed": 1,
+      "passed": 0,
+      "runWithRepeats": 2
+    },
+    "sourceEqualsDevelop": true,
+    "scope": "Pre-existing failure in unchanged teammate test; preserved and not weakened. PR frontend job passed the same source; order/timing dependence requires owner investigation."
+  },
+  "safety": {
+    "productionCodeEdited": false,
+    "teammateBranchesModified": false,
+    "assertionsModified": false,
+    "forcePush": false,
+    "loadRun": false,
+    "publicOutage": false,
+    "alertsInduced": false,
+    "jiraChanged": false,
+    "prMerged": false,
+    "prRemainsDraft": true
+  },
+  "git": {
+    "worktree": "C:\\Users\\User\\Desktop\\Wassel\\tmp\\SCRUM-295",
+    "commonDirectory": "C:/Users/User/Desktop/Wassel/.git",
+    "startingCommit": "464c9905bdb4982306eb57eefe12d5759bce56aa",
+    "mergeCommit": "dc9bfbcd60dfd178c2b27ee44d8f35438302c971",
+    "developParent": "adab091ba6785ee89e838721f2eea1718a08d1ef",
+    "rewriteUsed": false
+  },
+  "ci": {
+    "source": "dc9bfbcd60dfd178c2b27ee44d8f35438302c971",
+    "pullRequest": {
+      "runId": 46431888939,
+      "result": "success",
+      "frontend": {
+        "passed": 2140,
+        "failed": 0,
+        "expectedFailure": 1,
+        "skipped": 5,
+        "files": 129,
+        "lint": "passed",
+        "build": "passed"
+      },
+      "maven": {
+        "total": 2037,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 5,
+        "result": "BUILD SUCCESS"
+      }
+    },
+    "push": {
+      "runId": 46431878882,
+      "result": "failure",
+      "reason": "Existing unchanged routing keyboard test failure; preserved in unrelatedFrontend evidence."
+    },
+    "finalReportCommit": "Documentation only; current-head checks must be read separately, not inferred from prior runs."
+  },
+  "jira": {
+    "SCRUM-295": "In Progress",
+    "SCRUM-290": "Done",
+    "SCRUM-291": "Done",
+    "SCRUM-293": "Done",
+    "statusesChanged": false
+  },
+  "readiness": {
+    "draft": true,
+    "acceptanceComplete": false,
+    "blockers": [
+      "Delivered team alerts and provider-counted disposable outage/recovery unavailable",
+      "Coverage exact-floor policy and daily publication unresolved",
+      "Legacy exact-key health verifier needs reconciliation with clarified published privacy requirement",
+      "Load workload/rate, default mail quota, strict latency and current-source replay evidence unresolved",
+      "Existing unchanged routing keyboard-drag failure requires feature-owner investigation"
+    ]
+  }
+}

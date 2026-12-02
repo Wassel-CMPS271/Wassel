@@ -21,6 +21,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.CorsFilter;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.util.List;
@@ -32,7 +33,8 @@ public class SecurityConfig {
 
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http,
-			@Qualifier("jwtAuthenticationFilter") OncePerRequestFilter jwtAuthenticationFilter) throws Exception {
+			@Qualifier("jwtAuthenticationFilter") OncePerRequestFilter jwtAuthenticationFilter,
+			@Qualifier("rateLimitFilter") OncePerRequestFilter rateLimitFilter) throws Exception {
 		http
 				// No CSRF token: the auth cookie is SameSite=Strict (see AuthCookie). Re-enable if that is relaxed.
 				.csrf(AbstractHttpConfigurer::disable)
@@ -42,11 +44,18 @@ public class SecurityConfig {
 						// An exception in the filter chain is re-dispatched to /error; without this it would
 						// be answered with 401 instead of the real 500.
 						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+						// The host's health check and uptime monitors have no session. Nothing else is open: the only
+						// actuator endpoint exposed over HTTP is health (management.endpoints.web.exposure.include).
+						// HEAD too: UptimeRobot's free plan checks with HEAD (SCRUM-304 saw a 401 and a false incident).
+						.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+						.requestMatchers(HttpMethod.HEAD, "/actuator/health").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/2fa/verify",
 								"/api/auth/2fa/resend", "/api/auth/logout", "/api/auth/forgot-password",
 								"/api/auth/password").permitAll()
 						.anyRequest().authenticated())
 				.exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+				// After CORS, so a 429 still carries the CORS headers the browser needs to read it.
+				.addFilterAfter(rateLimitFilter, CorsFilter.class)
 				.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
 		return http.build();
@@ -59,6 +68,9 @@ public class SecurityConfig {
 		config.setAllowedOrigins(allowedOrigins);
 		config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 		config.setAllowedHeaders(List.of("Content-Type"));
+		// Without this a browser calling the backend directly (local development) cannot read how long to wait, or the
+		// request ID to quote when something fails (SCRUM-305).
+		config.setExposedHeaders(List.of("Retry-After", "X-Request-Id"));
 		config.setAllowCredentials(true);
 
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

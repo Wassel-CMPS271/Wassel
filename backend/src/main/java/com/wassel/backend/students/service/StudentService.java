@@ -3,25 +3,36 @@ package com.wassel.backend.students.service;
 import com.wassel.backend.geocoding.service.GeocodeResult;
 import com.wassel.backend.geocoding.service.Geocoder;
 import com.wassel.backend.students.dto.CreateStudentRequest;
+import com.wassel.backend.students.dto.ImportRowResult;
+import com.wassel.backend.students.dto.ImportStudentRow;
+import com.wassel.backend.students.dto.ImportStudentsRequest;
+import com.wassel.backend.students.dto.ImportStudentsResponse;
 import com.wassel.backend.students.dto.LinkParentRequest;
 import com.wassel.backend.students.dto.StudentResponse;
 import com.wassel.backend.students.dto.UpdateStudentAddressRequest;
 import com.wassel.backend.students.dto.UpdateStudentLocationRequest;
 import com.wassel.backend.students.entity.Student;
 import com.wassel.backend.students.entity.StudentStatus;
+import com.wassel.backend.students.exception.InvalidImportException;
 import com.wassel.backend.students.exception.InvalidStopOrderException;
 import com.wassel.backend.students.exception.StudentAlreadyExistsException;
 import com.wassel.backend.students.exception.StudentNotActiveException;
 import com.wassel.backend.students.exception.StudentNotFoundException;
+import com.wassel.backend.students.exception.StudentStatusConflictException;
 import com.wassel.backend.students.repository.StudentRepository;
 import com.wassel.backend.users.entity.Role;
 import com.wassel.backend.users.service.UserService;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -49,6 +60,12 @@ public class StudentService {
 
 	private static final String NOT_ON_ROUTE_MESSAGE = "Student is not on this route.";
 
+	/** The status changes the roster allows (SCRUM-270); asking for the status a student already has is always fine. */
+	private static final Map<StudentStatus, Set<StudentStatus>> ALLOWED_CHANGES = Map.of(
+			StudentStatus.ACTIVE, Set.of(StudentStatus.PAUSED, StudentStatus.INACTIVE),
+			StudentStatus.PAUSED, Set.of(StudentStatus.ACTIVE, StudentStatus.INACTIVE),
+			StudentStatus.INACTIVE, Set.of(StudentStatus.ACTIVE));
+
 	private static final String DUPLICATE_STOP_MESSAGE = "A student appears more than once in the new order.";
 
 	private static final String STOPS_DONT_MATCH_MESSAGE =
@@ -59,6 +76,8 @@ public class StudentService {
 	private final UserService userService;
 
 	private final Geocoder geocoder;
+
+	private final Validator validator;
 
 	/**
 	 * The school's students, oldest first, optionally narrowed by a free-text query (matched
@@ -106,6 +125,110 @@ public class StudentService {
 		return toResponse(studentRepository.saveAndFlush(student.build()));
 	}
 
+	/** The most rows one import may carry, counted as sent. */
+	public static final int MAX_IMPORT_ROWS = 500;
+
+	private static final String IMPORT_SIZE_MESSAGE = "Import between 1 and " + MAX_IMPORT_ROWS + " students at a time.";
+
+	private static final String IMPORT_ROW_NUMBER_MESSAGE = "Every row needs a row number of 1 or more.";
+
+	/**
+	 * Adds many students at once and answers for every row (SCRUM-300, docs/contracts/students-import.md). A request that is
+	 * malformed as a whole (no rows, over 500, a missing or repeated row number) throws {@link InvalidImportException} and
+	 * creates nobody. Otherwise each row stands alone: it is checked as single create checks its body (one message per
+	 * field), then against the roster and against the earlier valid rows of the request, and only then is it created or
+	 * rejected. The created rows are saved together in one transaction, in request order, so an unexpected failure saves
+	 * nobody. No address is read, so nothing is geocoded.
+	 *
+	 * <p>The roster is asked with the same derived query as single create. A repeat inside the request is a repeat when
+	 * the guardian phone is equal and {@link StudentRepository#nameKey} gives the names the same key, so both use the
+	 * database's own letter-case comparison. That is one short query per row, with the keys compared in memory: 500
+	 * siblings on one phone cost 500 key queries, not one per pair. Known limit (as for single create): the check is
+	 * read-then-write, and no unique index backs it.
+	 */
+	@Transactional
+	public ImportStudentsResponse importStudents(UUID schoolId, ImportStudentsRequest request) {
+		List<ImportStudentRow> rows = request == null ? null : request.students();
+		if (rows == null || rows.isEmpty() || rows.size() > MAX_IMPORT_ROWS) {
+			throw new InvalidImportException(IMPORT_SIZE_MESSAGE);
+		}
+		Set<Integer> seen = new HashSet<>();
+		Integer repeated = null;
+		for (ImportStudentRow row : rows) {
+			if (row == null || row.row() == null || row.row() < 1) {
+				throw new InvalidImportException(IMPORT_ROW_NUMBER_MESSAGE);
+			}
+			if (!seen.add(row.row()) && repeated == null) {
+				repeated = row.row();
+			}
+		}
+		if (repeated != null) {
+			throw new InvalidImportException("Row " + repeated + " appears more than once.");
+		}
+
+		// Valid rows seen so far: guardian phone, then name key, to the row number of the first copy.
+		Map<String, Map<String, Integer>> earlierByPhone = new HashMap<>();
+		List<ImportRowResult> results = new ArrayList<>();
+		// For each created row, its place in results and the entity that will carry its id once saved.
+		List<Integer> createdAt = new ArrayList<>();
+		List<Student> toCreate = new ArrayList<>();
+		for (ImportStudentRow row : rows) {
+			CreateStudentRequest clean = new CreateStudentRequest(row.firstName(), row.lastName(), row.grade(),
+					row.guardianName(), row.guardianPhone(), null);
+			Map<String, String> errors = fieldErrors(clean);
+			if (errors.isEmpty()) {
+				errors = duplicateErrors(schoolId, row.row(), clean, earlierByPhone);
+			}
+			if (!errors.isEmpty()) {
+				results.add(ImportRowResult.rejected(row.row(), errors));
+				continue;
+			}
+			toCreate.add(Student.builder().schoolId(schoolId).firstName(clean.firstName()).lastName(clean.lastName())
+					.grade(clean.grade()).guardianName(clean.guardianName()).guardianPhone(clean.guardianPhone())
+					.status(StudentStatus.ACTIVE).build());
+			createdAt.add(results.size());
+			results.add(null);
+		}
+
+		List<Student> saved = studentRepository.saveAllAndFlush(toCreate);
+		for (int i = 0; i < saved.size(); i++) {
+			int place = createdAt.get(i);
+			results.set(place, ImportRowResult.created(rows.get(place).row(), toResponse(saved.get(i))));
+		}
+		return new ImportStudentsResponse(saved.size(), rows.size() - saved.size(), results);
+	}
+
+	/** One message per field, and "is required" wins over any other message for the same field. */
+	private Map<String, String> fieldErrors(CreateStudentRequest request) {
+		Map<String, String> errors = new LinkedHashMap<>();
+		for (ConstraintViolation<CreateStudentRequest> violation : validator.validate(request)) {
+			String field = violation.getPropertyPath().toString();
+			String message = violation.getMessage();
+			String current = errors.get(field);
+			if (current == null || (message.endsWith(" is required") && !current.endsWith(" is required"))) {
+				errors.put(field, message);
+			}
+		}
+		return errors;
+	}
+
+	private Map<String, String> duplicateErrors(UUID schoolId, Integer row, CreateStudentRequest request,
+			Map<String, Map<String, Integer>> earlierByPhone) {
+		// A repeat of an earlier row is named as such even when that row was itself already in the roster, and a later
+		// copy names the first one.
+		Map<String, Integer> sameNames = earlierByPhone.computeIfAbsent(request.guardianPhone(), phone -> new HashMap<>());
+		Integer first = sameNames.putIfAbsent(studentRepository.nameKey(request.firstName(), request.lastName()), row);
+		if (first != null) {
+			return Map.of("guardianPhone", "Same student and guardian phone as row " + first + ".");
+		}
+		if (studentRepository.existsBySchoolIdAndFirstNameIgnoreCaseAndLastNameIgnoreCaseAndGuardianPhone(schoolId,
+				request.firstName(), request.lastName(), request.guardianPhone())) {
+			return Map.of("guardianPhone", DUPLICATE_MESSAGE_FORMAT.formatted(request.firstName(),
+					request.lastName(), request.guardianPhone()));
+		}
+		return Map.of();
+	}
+
 	/**
 	 * Saving a new address re-geocodes it (SCRUM-211), unless {@code manualPin} is set: a pin
 	 * placed by hand is never overwritten by a lookup, no matter how the address changes. A
@@ -144,6 +267,31 @@ public class StudentService {
 	}
 
 	/**
+	 * The student's status now, after checking they may go to {@code target} (SCRUM-270, docs/contracts/roster.md): an
+	 * archived student can only be restored to active, every other change is allowed, and the status they already have is
+	 * a change of nothing. Throws {@link StudentStatusConflictException} (409) otherwise, and
+	 * {@link StudentNotFoundException} (404) for a student that is not in this school. Read-only, so a caller can check
+	 * before it releases the student's route.
+	 */
+	@Transactional(readOnly = true)
+	public StudentStatus requireChange(UUID schoolId, UUID studentId, StudentStatus target) {
+		StudentStatus current = findOwned(schoolId, studentId).getStatus();
+		if (current != target && !ALLOWED_CHANGES.get(current).contains(target)) {
+			throw new StudentStatusConflictException("An archived student can only be restored to active.");
+		}
+		return current;
+	}
+
+	/** Gives the student this status, under the rules of {@link #requireChange}. The same status again changes nothing. */
+	@Transactional
+	public StudentResponse changeStatus(UUID schoolId, UUID studentId, StudentStatus target) {
+		requireChange(schoolId, studentId, target);
+		Student student = findOwned(schoolId, studentId);
+		student.setStatus(target);
+		return toResponse(student);
+	}
+
+	/**
 	 * Puts an active student on a route, as its new last stop. A student already on a different
 	 * route is moved: this just overwrites {@code routeId}/{@code stopPosition} on the student's
 	 * own row, so the old route's count drops without anything else to clean up. Takes a plain
@@ -164,6 +312,29 @@ public class StudentService {
 		student.setStopPosition((maxPosition == null ? 0 : maxPosition) + 1);
 	}
 
+	/**
+	 * Puts an active student on a route at this stop position (1 is the first stop), for the best-route insertion
+	 * (SCRUM-270). The route's stops are rewritten as a clean 1..n with the student in their place, like
+	 * {@link #reorderRoute}. Takes no seat check (the routes module does that, under the route's lock) and, like
+	 * {@link #assignToRoute}, refuses a student who is not active. A student already on this route is moved to the place.
+	 */
+	@Transactional
+	public void assignToRouteAt(UUID schoolId, UUID studentId, UUID routeId, int position) {
+		Student student = findOwned(schoolId, studentId);
+		if (student.getStatus() != StudentStatus.ACTIVE) {
+			throw new StudentNotActiveException(NOT_ACTIVE_MESSAGE);
+		}
+		List<Student> stops = new ArrayList<>(
+				studentRepository.findBySchoolIdAndRouteIdOrderByStopPositionAsc(schoolId, routeId));
+		stops.removeIf(stop -> stop.getId().equals(studentId));
+		int index = Math.max(0, Math.min(position - 1, stops.size()));
+		stops.add(index, student);
+		student.setRouteId(routeId);
+		for (int i = 0; i < stops.size(); i++) {
+			stops.get(i).setStopPosition(i + 1);
+		}
+	}
+
 	/** Throws if the student isn't currently a stop on this particular route. */
 	@Transactional
 	public void removeFromRoute(UUID schoolId, UUID studentId, UUID routeId) {
@@ -179,6 +350,39 @@ public class StudentService {
 	@Transactional(readOnly = true)
 	public long countOnRoute(UUID schoolId, UUID routeId) {
 		return studentRepository.countBySchoolIdAndRouteId(schoolId, routeId);
+	}
+
+	/**
+	 * How many students are on each of these routes, in one read, for the routes module's list. A route with none is
+	 * missing from the map; the count is {@link #countOnRoute}'s.
+	 */
+	@Transactional(readOnly = true)
+	public Map<UUID, Long> countsByRoute(UUID schoolId, Collection<UUID> routeIds) {
+		if (routeIds.isEmpty()) {
+			return Map.of();
+		}
+		return studentRepository.countByRoute(schoolId, routeIds).stream()
+				.collect(Collectors.toMap(StudentRepository.RouteCount::getRouteId, StudentRepository.RouteCount::getTotal));
+	}
+
+	/**
+	 * The ids of the students on each of these routes, in one read, for the runs module's day. No order; a route with
+	 * no student is missing from the map.
+	 */
+	@Transactional(readOnly = true)
+	public Map<UUID, List<UUID>> listIdsOnRoutes(UUID schoolId, Collection<UUID> routeIds) {
+		if (routeIds.isEmpty()) {
+			return Map.of();
+		}
+		return studentRepository.findMembersOfRoutes(schoolId, routeIds).stream()
+				.collect(Collectors.groupingBy(StudentRepository.RouteMember::getRouteId,
+						Collectors.mapping(StudentRepository.RouteMember::getStudentId, Collectors.toList())));
+	}
+
+	/** How many active students are on a route now, for the {@code reports} module's transport totals (SCRUM-271). */
+	@Transactional(readOnly = true)
+	public long countOnRoutes(UUID schoolId) {
+		return studentRepository.countBySchoolIdAndStatusAndRouteIdIsNotNull(schoolId, StudentStatus.ACTIVE);
 	}
 
 	/**
@@ -321,6 +525,19 @@ public class StudentService {
 		return studentRepository.findBySchoolIdAndIdIn(schoolId, studentIds).stream()
 				.filter(student -> student.getRouteId() != null)
 				.collect(Collectors.toMap(Student::getId, Student::getRouteId));
+	}
+
+	/**
+	 * These students of this school by id, in one read, for the {@code attendance} module to name the students of a page.
+	 * An id that is not in the school is missing from the map.
+	 */
+	@Transactional(readOnly = true)
+	public Map<UUID, StudentResponse> findStudents(UUID schoolId, Collection<UUID> studentIds) {
+		if (studentIds.isEmpty()) {
+			return Map.of();
+		}
+		return studentRepository.findBySchoolIdAndIdIn(schoolId, studentIds).stream()
+				.collect(Collectors.toMap(Student::getId, this::toResponse));
 	}
 
 	private StudentStatus parseStatus(String status) {

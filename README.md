@@ -117,6 +117,45 @@ With `brevo`, `MAIL_USERNAME` and `MAIL_PASSWORD` are not used. Missing the key 
 startup. Never put the key in git, in a chat or in a screenshot; set it only where the backend runs (Railway's
 Variables tab). If a key was ever pasted somewhere shared, delete it in Brevo and create a new one.
 
+### Notification email (parents' inbox entries)
+
+Each entry in a parent's inbox (picked up, dropped off, not at the stop, late) can also be emailed to the parent. It is
+**off by default** and uses the mail provider above, so there is no new secret. Rules, wording and the monitoring
+response are in `docs/contracts/notification-delivery.md`.
+
+| Variable | Value |
+| -------- | ----- |
+| `NOTIFICATION_EMAIL_ENABLED` | `true` to turn it on (default `false`) |
+| `NOTIFICATION_EMAIL_DAILY_CAP` | the most emails a day, default `150` |
+
+- **It shares the provider's daily limit with sign-in codes.** When the limit runs out every sign-in fails, so read the real
+  daily limit off the Brevo account (the free plan is thought to be 300 a day, not checked) and keep
+  `NOTIFICATION_EMAIL_DAILY_CAP + AUTH_EMAIL_DAILY_CAP` under it with a margin (see the next section; the defaults are 150 + 120).
+- **Turn it on only where every parent address is real.** Fake addresses bounce, and a high bounce rate can get the
+  provider account suspended. The demo accounts use `DEMO_EMAIL_BASE`, so point that at a real mailbox first.
+- **Rollback** is `NOTIFICATION_EMAIL_ENABLED=false` and a restart. The `notification_deliveries` table (migration V16)
+  stays and is harmless.
+- **Check how it is going** (administrator session, counts only, no addresses or names):
+  `curl -b cookies.txt "$BACKEND/api/admin/notification-deliveries/summary?date=2026-11-16"`
+
+### Authentication email (sign-in codes, resets, invites)
+
+Sign-in codes, resends, password-reset links and invites have their own daily cap, counted in the `auth_emails` table
+(migration V18), so a flood of them cannot use up the provider's quota. Rules, answers and what a refused request sees are
+in `docs/contracts/auth-email.md`.
+
+| Variable | Value |
+| -------- | ----- |
+| `AUTH_EMAIL_DAILY_CAP` | the most authentication emails a day, default `120` |
+| `AUTH_EMAIL_RESET_DAILY_CAP` | of those, the most reset links, default `30` (at most the daily cap) |
+| `AUTH_EMAIL_PER_ACCOUNT_DAILY_CAP` | the most sign-in codes and resends, or the most reset links, for one account a day, default `10` |
+
+- **The sum rule:** `NOTIFICATION_EMAIL_DAILY_CAP + AUTH_EMAIL_DAILY_CAP` must stay under the provider's daily limit, with a
+  margin for invites, which are never refused. The defaults add up to 270 against a limit assumed, not confirmed, to be 300.
+  Raise the caps only together with the provider's plan.
+- Over the cap a sign-in or resend answers `503` with `Retry-After` (seconds to midnight in Beirut), and forgot-password
+  still answers `204` and sends nothing. A value of 0 or a reset cap above the daily cap stops the backend at startup.
+
 ### Email on staging
 
 Staging sends real email (login codes, set-password and reset links) through Gmail. Nothing is
@@ -204,11 +243,12 @@ children), and school times of 08:00 arrival and 14:30 dismissal.
 
 The backend and its PostgreSQL database run on [Railway](https://railway.com), in one project with two services.
 
-- **URL:** https://wassel-production.up.railway.app (for example `GET /api/auth/me` answers `401` when signed out).
+- **URL:** https://wassel-production-a0724bec.up.railway.app (for example `GET /api/auth/me` answers `401` when signed out).
 - **How it deploys:** the Railway service builds `backend/Dockerfile` (root directory `/backend`) from the connected branch on every push to it. It follows `develop` while Sprint 2 is in progress and switches to `main` at the release, because `main` is still the Sprint 1 code. Change the branch under the service's Settings, "Branch connected to production".
 - **Never edit a migration that has reached `develop`.** Every migration merged to `develop` is applied to the hosted database for good, and Flyway checks each one's checksum at startup. Editing or renumbering one that already ran there (say, amending `V12__x.sql`) makes the service crash-loop on every deploy; add a new `V<n>` file instead. Before switching the branch to `main` at the release, decide what happens to the database: either reset it, or switch only once `main` has caught up with `develop`, because older code must not run against a newer schema.
 - **Profile:** the hosted backend deliberately runs the default Spring profile (`SPRING_PROFILES_ACTIVE` is not set), while the local staging stack runs `staging`. `application-staging.yml` is empty today, so nothing differs. If staging-only settings are ever added there, copy any the hosted backend also needs into Railway variables.
-- **Logs:** open the service in Railway, then Deployments, then "View logs". The Grafana setup under [Logs](#logs) only covers the local staging stack, so look here first when something fails on the hosted backend.
+- **Health check:** the backend answers `GET` (and `HEAD`) `/actuator/health` without a sign-in: 200 with `"status":"UP"` in the body, or 503 `DOWN` if the database is lost. Set it as the service's healthcheck under Settings, "Healthcheck Path" (`/actuator/health`), so Railway only switches to a new deployment once it is healthy and restarts one that is not. An external monitor checks it every 5 minutes, see [Uptime monitoring](#uptime-monitoring). It says nothing else (no versions, no database name).
+- **Logs:** see [Logs, hosted (Railway)](#hosted-railway). The Grafana setup under [Logs](#logs) only covers the local staging stack, so look in Railway first when something fails on the hosted backend.
 - **Outbound email needs Railway's Pro plan.** Every sign-in emails a code through Gmail SMTP, and Railway only allows outbound SMTP on the Pro plan and above (see [Railway's networking docs](https://docs.railway.com/networking/outbound-networking)). On the Free, Trial or Hobby plans the connection times out after 5 seconds and sign-in, including the admin's, answers 500 and stays unusable. The `401` from `/api/auth/me` does not send email, so it can't show this problem; only a real sign-in does. After upgrading, redeploy the service so SMTP opens.
 - **Database:** a Railway PostgreSQL service in the same project. The backend reads it through variable references, so no database password is stored in git or typed anywhere. Flyway builds the schema on the first start.
 - **Settings live on Railway, never in git** (service "Wassel", Variables tab):
@@ -223,6 +263,8 @@ The backend and its PostgreSQL database run on [Railway](https://railway.com), i
 | `JWT_COOKIE_SECURE` | `true` (the default, shown for clarity) |
 | `JWT_EXPIRATION` | `1h` |
 | `LOCKOUT_MAX_FAILURES`, `LOCKOUT_DURATION` (optional) | account lockout: this many wrong passwords in a row lock the account for this long (defaults `5` and `15m`) |
+| `RATE_LIMIT_TRUSTED_PROXY_HOPS` | how many proxies in front of the backend each append to `X-Forwarded-For`; **leave at `0` until you have confirmed the number** with [Rate limit](#rate-limit-on-the-sign-in-endpoints). With `0`, everyone behind Railway shares one address and one bucket |
+| `RATE_LIMIT_ENABLED`, `RATE_LIMIT_WINDOW`, `RATE_LIMIT_LOGIN`, `RATE_LIMIT_2FA_VERIFY`, `RATE_LIMIT_2FA_RESEND`, `RATE_LIMIT_LOGOUT`, `RATE_LIMIT_FORGOT_PASSWORD`, `RATE_LIMIT_SET_PASSWORD` (optional) | the per-address limit on the six public sign-in endpoints: requests per window per address per endpoint (defaults `false`, `1m`, `30`, `60`, `20`, `60`, `10`, `30`; **the limit is off until `RATE_LIMIT_ENABLED=true`**, set it only after confirming `RATE_LIMIT_TRUSTED_PROXY_HOPS`) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | the first admin, created on the first start; the email must be an inbox you can open because the sign-in code is emailed there (the password is secret, 10+ characters) |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | the Gmail address that sends the codes and its app password (secret); see [Email on staging](#email-on-staging) |
 | `SCHOOL_LATITUDE`, `SCHOOL_LONGITUDE` | where every route ends (`33.896`, `35.484`) |
@@ -231,6 +273,17 @@ The backend and its PostgreSQL database run on [Railway](https://railway.com), i
 | `DEMO_DATA_ENABLED`, `DEMO_PASSWORD`, `DEMO_EMAIL_BASE` (optional) | the demo school, see [Demo data](#demo-data) |
 
 Changing a variable redeploys the service. Changing `ADMIN_EMAIL` or `ADMIN_PASSWORD` later does not change an admin that already exists.
+
+### Rate limit on the sign-in endpoints
+
+The six public endpoints (`login`, `2fa/verify`, `2fa/resend`, `logout`, `forgot-password`, `password`) answer `429` with a `Retry-After` header once one address has sent more than its limit in a window (SCRUM-288); the screens say "Too many attempts. Try again in N seconds." This is per **address**; the lockout of one account after wrong passwords is a separate rule.
+
+- **It is off by default.** Set `RATE_LIMIT_ENABLED=true` on a host only once its `RATE_LIMIT_TRUSTED_PROXY_HOPS` is confirmed (next two points). With the hop count at `0` behind Railway, one script sending 31 sign-ins a minute would block every sign-in for the school.
+- **It is in memory.** The counters reset on every redeploy or restart, and they are not shared, so it assumes **one** backend instance. A second Railway replica would double every limit.
+- **Which address is it?** Behind Railway (and Vercel's proxy in front of it) the connection the backend sees is a proxy, not the visitor. With `RATE_LIMIT_TRUSTED_PROXY_HOPS=0` the header `X-Forwarded-For` is ignored, so **everyone shares one bucket**: safe against forged headers, but one noisy visitor could use up the whole school's allowance. With `N`, the visitor is the Nth entry **from the right** of `X-Forwarded-For` (each trusted proxy appends the address it was called from; anything to the left is written by the visitor and ignored). A header with fewer entries than `N` falls back to the connection's own address. IPv6 visitors count by their /64.
+- **Confirm the number before setting it (do this once per host).** Set `RATE_LIMIT_LOGIN=1` temporarily on a staging copy (or on Railway for a minute), send two sign-ins from your phone on mobile data and from your laptop, then read the Railway logs: the second request logs `Rate limit reached on /api/auth/login by <address> (connection <proxy>, X-Forwarded-For [<entries>])`. If `X-Forwarded-For` lists your real address as the **last** entry, use `1`; if the last entry is a proxy's address and yours is second to last, use `2`; and so on. Then send a request that includes a forged `X-Forwarded-For: 1.2.3.4` header directly to the Railway address and confirm the logged address is still yours, not `1.2.3.4`. Put the limits back to their defaults afterwards. This has **not** been done against the live Railway and Vercel hosts yet.
+- **Known limit:** the backend's public Railway address can be called without going through Vercel. Whoever does that writes the start of `X-Forwarded-For` themselves, so with `N` larger than the proxies on that path they can pick their own bucket. The per-account lockout and the 2FA attempt limit still apply to them.
+- The tests, the browser tests and the load test (`loadtest/docker-compose.yml`, `RATE_LIMIT_ENABLED`) run with the limit **off**, because every virtual user signs in from one address. Size the limits with the load test before a real morning (SCRUM-S5-G).
 
 ## Hosted frontend (Vercel)
 
@@ -243,7 +296,7 @@ The frontend runs on [Vercel](https://vercel.com).
 | Variable | Value |
 | -------- | ----- |
 | `NEXT_PUBLIC_API_BASE_URL` | empty (set, not missing), so the browser calls the app's own origin. If it were stored as unset, the app would fall back to `http://localhost:8080` and every API call from the browser would fail while `/` and `/login` still answer 200 |
-| `BACKEND_URL` | the hosted backend, https://wassel-production.up.railway.app (see [Hosted backend (Railway)](#hosted-backend-railway)) |
+| `BACKEND_URL` | the hosted backend, https://wassel-production-a0724bec.up.railway.app (see [Hosted backend (Railway)](#hosted-backend-railway)) |
 
 - **Both halves must know each other's address.** On Railway, `CORS_ALLOWED_ORIGINS=https://wassel-sooty.vercel.app` and `FRONTEND_BASE_URL=https://wassel-sooty.vercel.app` (`https`, no trailing slash). The backend compares origins exactly, so a trailing `/` or `http://` makes every POST, sign-in included, fail with a 403. If the Vercel address ever changes (a custom domain, say), update both there; see [One site for the app and its API](#one-site-for-the-app-and-its-api).
 - **Check a new build reaches the backend through the proxy.** Open https://wassel-sooty.vercel.app/login with the browser's DevTools, Network tab, try a sign-in, and confirm the request goes to `wassel-sooty.vercel.app/api/auth/login` and not to `localhost:8080`.
@@ -274,19 +327,53 @@ Exit code `0` means every check passed for all four roles, `1` that a check fail
 
 The redirect from `/login` to each role's own area happens in the browser, so check it by hand once per deploy: sign in as each role at <https://wassel-sooty.vercel.app/login> and confirm you land on `/admin`, `/head-of-transport`, `/driver` or `/parent`, that another role's area sends you back to your own, and that "Sign out" returns you to `/login`.
 
+## Uptime monitoring
+
+An external monitor (SCRUM-291) checks the live site from outside, so we hear about an outage before a school does.
+
+- **Tool:** [UptimeRobot](https://uptimerobot.com), free plan, at its finest interval (every 5 minutes; plan limits as of November 2026). Two HTTP(s) checks. They look at the HTTP status only, not at the page content, so a deploy that serves a broken page with a 200 would not alert:
+
+| Check | URL | Down when |
+| ----- | --- | --------- |
+| Backend | https://wassel-production-a0724bec.up.railway.app/actuator/health | no answer within 30 seconds, or an error status (the health check answers 503 if the database is lost) |
+| Frontend | https://wassel-sooty.vercel.app | no answer within 30 seconds, or an error status |
+
+- **Alerts:** the free plan cannot email the whole team, so each alert goes to two places: an email to the UptimeRobot account owner (Mohamad), and a team Discord channel through a webhook, which every teammate can see. Both get the up, down, SSL and domain-expiry alerts. The webhook URL is a secret and is not stored in git. The monitors, the webhook and the status page all live in that one account, so to get access, or to replace the webhook (make a new one in Discord and paste it into the monitor's alert contacts), ask Mohamad.
+- **A planned deploy counts as downtime.** We do not pause the monitors for a deploy, so any minutes the site is unreachable while it deploys show on the record like any other outage.
+- **Status page:** [stats.uptimerobot.com/0oDCmNKnPa](https://stats.uptimerobot.com/0oDCmNKnPa) (public, shows both checks and their uptime).
+
 ## Logs
+
+Every request has an ID (SCRUM-305). The backend answers with it in the `X-Request-Id` header, puts it on every log line written for that request, and writes one INFO line per request when it is done. To find what happened to one request, take the ID from the response header and search for it.
+
+- **The ID:** send your own `X-Request-Id` (8 to 64 characters: letters, digits, `.`, `_`, `-`) and it is kept, for example `curl -i -H "X-Request-Id: demo-signin-$(date +%H%M%S)" ...`. Anything else (missing, too short or long, with a space or a line break, sent twice) is replaced by a new UUID. A kept ID is the client's word: it is **not unique**, so send a fresh one each time (a repeated ID returns the lines of every request that used it), and treat an ID you did not generate as untrusted. A request that Tomcat itself rejects before the app runs (a header over its size limit, a raw line break in a header) has no ID and no line. The browser can read the header from the app (same site) and, in local development, across origins.
+- **Log fields** (JSON, ECS, so they are nested): `http.request.id`, `http.response.status_code` (on the request line), `user.id` and `user.roles` (only when signed in: an id and a role, never an email), `log.level`, `log.logger`, `message`.
+- **The request line:** `<METHOD> <path> <status> <ms>ms`, for example `POST /api/auth/login 401 23ms`. It never holds the query string, a header, a cookie or a body; the path is written as the client sent it, so a mistyped URL that contains an email would appear. `/actuator/health` and the rest of `/actuator` have an ID but no line (the uptime monitor calls it all day).
+- **Severity:** **ERROR** is an unexpected failure, with a stack trace. **WARN** is a request the client got wrong (validation, conflicts, not found, forbidden, a wrong password), logged without a stack trace. An exception that escapes every handler (for example the database is down while the session is read) is logged at ERROR with the ID, and Tomcat then writes its own ERROR for it **without** the ID: find it by time, next to the INFO `500` line.
+
+### Hosted (Railway)
+
+Production logs live in Railway only. Open the service, then Deployments (or Observability), then the logs. Railway's docs: https://docs.railway.com/observability/logs.
+
+- Search one request: `@http.request.id:<id>`. It finds the request line and any WARN or ERROR written for it. Railway reads the nested JSON fields as dotted names; this was checked against the live production logs with the fields they already have (`@service.name:wassel-backend` and `@log.level:INFO` match, a wrong value matches nothing). `http.request.id` only exists after this change is deployed, so **confirm that exact search once after the redeploy**.
+- Errors: `@log.level:ERROR` (or `@level:error`, Railway's own lower-case copy of the level). Rejected requests: `@log.level:WARN` (or `@level:warn`).
+- Server errors by status: `@http.response.status_code:500`. One person's requests: `@user.id:<uuid>`.
+- Railway has its own HTTP logs and its own `X-Railway-Request-Id`; they are separate from ours, so use the `X-Request-Id` the backend returns.
+- Limits (from Railway's docs): at most 500 log lines per second per replica on every plan, extra lines are dropped. Retention: Free 3 days, Trial 7, Hobby 7, Pro 30, Enterprise up to 90. **Which plan the project is on is not readable from outside: check the Billing page** (the outbound email needs Pro, see above).
+- Volume: a request line is about 480 bytes. Normal use (polling every 10 to 30 seconds) is far below the per-second limit; a load test can burst past it and lose lines, so do not rely on the logs to count a load test's requests.
+- Loki and Grafana below are the local staging stack only; production logs live in Railway.
+
+### Staging (Loki and Grafana)
 
 The staging stack collects every container's logs into one place (Loki), searchable in Grafana.
 
 - **Grafana:** http://localhost:3001. Log in as `admin` with `GRAFANA_ADMIN_PASSWORD` from `.env.staging`. Open **Explore**, pick the **Loki** data source, and query.
-- **Backend logs are JSON** (ECS), one object per line, with the severity in `log.level`.
 - **Example queries:**
   - All backend logs: `{service="backend"}`
   - Errors only: `{service="backend"} | json | log_level="ERROR"`
   - Rejected requests: `{service="backend"} | json | log_level="WARN"`
+  - One request: `{service="backend"} | json | http_request_id="<id>"`
 - Logs are kept for 14 days. Config lives in `ops/` (`loki`, `promtail`, `grafana`).
-
-Severity: **ERROR** is an unexpected failure, with a stack trace. **WARN** is a request the client got wrong (validation, conflicts, not found, forbidden), logged without a stack trace.
 
 ## Continuous Integration
 
@@ -299,7 +386,8 @@ or `main`:
 | `frontend-build` | `npm ci`, `npm audit --audit-level=high`, `npm run lint`, `npm run test:coverage`, `npm run build` in `/frontend`, uploads `frontend-coverage` |
 
 Both jobs upload a coverage report as a build artifact (open the run on GitHub, **Artifacts** at the bottom, download
-and open `index.html`). It is a report only: no minimum is enforced.
+and open `index.html`), and print their line-coverage number in the run's Summary page. Each job fails below a floor
+(backend 94.7%, front end 86.6%) that is never lowered; see `docs/quality/`.
 
 **Dependency scanning (SCRUM-253).** `frontend-build` fails on a high or critical known vulnerability in any npm
 package (`npm audit --audit-level=high`, dev packages included), so a newly published advisory can turn an

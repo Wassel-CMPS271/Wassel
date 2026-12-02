@@ -7,7 +7,7 @@ import { MotionConfig, motion } from "framer-motion";
 import { RoleGuard } from "@/components/auth/RoleGuard";
 import { UserBlock } from "@/components/auth/UserBlock";
 import { BrandMark } from "@/components/ui/BrandMark";
-import { CalendarIcon, ClockIcon, MailIcon } from "@/components/ui/icons";
+import { CalendarIcon, ClockIcon, MailIcon, PulseIcon, RouteIcon, StudentIcon } from "@/components/ui/icons";
 import { colors, darkPageBackground, darkTheme, radius, sizing, spacing } from "@/styles/tokens";
 
 interface NavItem {
@@ -18,9 +18,12 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
+  { label: "Transport", href: "/admin/transport", enabled: true, Icon: RouteIcon },
+  { label: "Attendance", href: "/admin/attendance", enabled: true, Icon: StudentIcon },
   { label: "School times", href: "/admin/school-times", enabled: true, Icon: ClockIcon },
   { label: "School calendar", href: "/admin/calendar", enabled: true, Icon: CalendarIcon },
   { label: "Head of transportation", href: "/admin/head-of-transport", enabled: true, Icon: MailIcon },
+  { label: "Platform health", href: "/admin/health", enabled: true, Icon: PulseIcon },
 ];
 
 // Colors go through CSS variables so Tailwind's hover: variants can
@@ -127,6 +130,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
                   className="group relative flex items-center text-sm font-medium transition-colors duration-150 bg-[var(--nav-bg)] hover:bg-[var(--nav-bg-hover)] text-[color:var(--nav-fg)] hover:text-[color:var(--nav-fg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                   style={{
                     ...navLinkVars(isActive),
+                    minHeight: sizing.tapTarget, // the admin area's links, tap size (the other roles' navs are untouched)
                     gap: spacing.sm,
                     padding: `${spacing.sm} ${spacing.md}`,
                     borderRadius: radius.md,

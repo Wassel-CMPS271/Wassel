@@ -7,16 +7,19 @@ import {
   addStudent,
   addStudentWithAddress,
   getStudents,
+  ImportTooLargeError,
   importStudents,
   linkStudentParent,
   matchesFilters,
   searchStudents,
   setStudentLocation,
   updateStudentAddress,
+  type ImportRow,
   type NewStudent,
   type Student,
 } from "./students";
-import { ApiValidationError } from "./errors";
+import { MAX_IMPORT_ROWS } from "@/lib/students/importFile";
+import { ApiError, ApiValidationError } from "./errors";
 
 const STUDENTS_URL = "http://localhost:8080/api/head-of-transport/students";
 
@@ -86,6 +89,16 @@ describe("httpStudents", () => {
     await getStudents({ query: "lina", status: "active", grade: "Grade 4", route: "R1" });
     expect(fetchMock).toHaveBeenCalledWith(
       `${STUDENTS_URL}?query=lina&status=active&grade=Grade+4&route=R1`,
+      expect.objectContaining({ method: "GET" }),
+    );
+  });
+
+  it("sends the paused status filter as it is", async () => {
+    const fetchMock = mockFetchOnce(true, 200, [STUDENT]);
+
+    await getStudents({ status: "paused" });
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${STUDENTS_URL}?status=paused`,
       expect.objectContaining({ method: "GET" }),
     );
   });
@@ -255,7 +268,16 @@ describe("matchesFilters", () => {
   it("filters by exact status, and ignores status when it is \"all\"", () => {
     expect(matchesFilters(STUDENT, { status: "active" })).toBe(true);
     expect(matchesFilters(STUDENT, { status: "inactive" })).toBe(false);
+    expect(matchesFilters(STUDENT, { status: "paused" })).toBe(false);
     expect(matchesFilters(STUDENT, { status: "all" })).toBe(true);
+  });
+
+  it("tells a paused student apart from an active and an archived one", () => {
+    const paused: Student = { ...STUDENT, status: "paused" };
+    expect(matchesFilters(paused, { status: "paused" })).toBe(true);
+    expect(matchesFilters(paused, { status: "active" })).toBe(false);
+    expect(matchesFilters(paused, { status: "inactive" })).toBe(false);
+    expect(matchesFilters(paused, { status: "all" })).toBe(true);
   });
 
   it("filters by exact grade, and ignores grade when it is \"all\"", () => {
@@ -283,114 +305,131 @@ describe("matchesFilters", () => {
   });
 });
 
+// The bulk endpoint of docs/contracts/students-import.md (SCRUM-300), through the real request().
 describe("importStudents", () => {
-  it("imports valid rows one by one in order and returns the created student for each", async () => {
-    const second: NewStudent = { ...NEW_STUDENT, firstName: "Hadi", guardianPhone: "+961 70 333 222" };
-    const secondStudent: Student = { ...STUDENT, id: "st-2", firstName: "Hadi" };
-    const fetchMock = mockFetchSequence([
-      { ok: true, status: 201, body: STUDENT },
-      { ok: true, status: 201, body: secondStudent },
-    ]);
+  const IMPORT_URL = `${STUDENTS_URL}/import`;
 
-    const results = await importStudents([NEW_STUDENT, second]);
-    expect(results).toEqual([
-      { status: "success", row: NEW_STUDENT, student: STUDENT },
-      { status: "success", row: second, student: secondStudent },
-    ]);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+  function importRow(row: number, overrides: Partial<NewStudent> = {}): ImportRow {
+    return { row, ...NEW_STUDENT, ...overrides };
+  }
+
+  function postedBodies(fetchMock: ReturnType<typeof vi.fn>) {
+    return fetchMock.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string));
+  }
+
+  const hadi = importRow(5, { firstName: "Hadi", lastName: "Bou Saab", guardianPhone: "+961 70 333 222" });
+
+  it("sends every row in one POST to the import endpoint, with its line number, and returns the server's answer as it is", async () => {
+    const answer = {
+      created: 1,
+      rejected: 1,
+      results: [
+        { row: 2, status: "created", student: STUDENT },
+        { row: 5, status: "rejected", errors: { guardianPhone: "Same student and guardian phone as row 2." } },
+      ],
+    };
+    const fetchMock = mockFetchSequence([{ ok: true, status: 200, body: answer }]);
+
+    await expect(importStudents([importRow(2), hadi])).resolves.toEqual(answer);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(IMPORT_URL);
+    expect(init).toMatchObject({ method: "POST", credentials: "include" });
+    expect(postedBodies(fetchMock)[0]).toEqual({
+      students: [
+        { row: 2, ...NEW_STUDENT },
+        { row: 5, firstName: "Hadi", lastName: "Bou Saab", grade: "Grade 4", guardianName: "Rami Daher", guardianPhone: "+961 70 333 222" },
+      ],
+    });
   });
 
-  it("reports a row with missing required fields without calling the API", async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-    const incomplete: NewStudent = { ...NEW_STUDENT, lastName: "" };
+  it("sends exactly the contract's six fields per row and nothing else", async () => {
+    const fetchMock = mockFetchSequence([{ ok: true, status: 200, body: { created: 0, rejected: 0, results: [] } }]);
+    const withExtras = { ...importRow(3), address: "Hamra Street", status: "active" } as ImportRow;
 
-    const results = await importStudents([incomplete]);
-    expect(results).toEqual([
-      {
-        status: "error",
-        row: incomplete,
-        reason: "missing_fields",
-        message: "First name, last name, grade, guardian name and guardian phone are required.",
-      },
+    await importStudents([withExtras]);
+    expect(Object.keys(postedBodies(fetchMock)[0].students[0]).sort()).toEqual(
+      ["firstName", "grade", "guardianName", "guardianPhone", "lastName", "row"],
+    );
+  });
+
+  it("keeps the server's field errors for a rejected row, every field name as sent", async () => {
+    const errors = {
+      guardianPhone: 'Use a format like "+961 3 123 456" or "+961 70 234 567"',
+      firstName: "First name must be 100 characters or fewer",
+    };
+    mockFetchSequence([
+      { ok: true, status: 200, body: { created: 0, rejected: 1, results: [{ row: 2, status: "rejected", errors }] } },
     ]);
+
+    const result = await importStudents([importRow(2)]);
+    expect(Object.keys((result.results[0] as { errors: object }).errors)).toEqual(["guardianPhone", "firstName"]);
+  });
+
+  it("does not check duplicates itself: a repeat is sent and the server judges it", async () => {
+    const fetchMock = mockFetchSequence([{ ok: true, status: 200, body: { created: 0, rejected: 0, results: [] } }]);
+
+    await importStudents([importRow(2), importRow(9)]);
+    expect(postedBodies(fetchMock)[0].students.map((student: { row: number }) => student.row)).toEqual([2, 9]);
+  });
+
+  it("sends 500 rows in one request, never split", async () => {
+    const rows = Array.from({ length: MAX_IMPORT_ROWS }, (_, index) => importRow(index + 2));
+    const fetchMock = mockFetchSequence([{ ok: true, status: 200, body: { created: 0, rejected: 0, results: [] } }]);
+
+    await importStudents(rows);
+    expect(MAX_IMPORT_ROWS).toBe(500);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(postedBodies(fetchMock)[0].students).toHaveLength(500);
+  });
+
+  it("sends nothing for more than 500 rows", async () => {
+    const rows = Array.from({ length: MAX_IMPORT_ROWS + 1 }, (_, index) => importRow(index + 2));
+    const fetchMock = mockFetchSequence([]);
+
+    await expect(importStudents(rows)).rejects.toBeInstanceOf(ImportTooLargeError);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("reports a repeated student and guardian phone within the batch as a duplicate, without calling the API for it", async () => {
-    const fetchMock = mockFetchSequence([{ ok: true, status: 201, body: STUDENT }]);
+  it("returns an empty result for no rows, without calling the server", async () => {
+    const fetchMock = mockFetchSequence([]);
 
-    const results = await importStudents([NEW_STUDENT, { ...NEW_STUDENT }]);
-    expect(results[0]).toEqual({ status: "success", row: NEW_STUDENT, student: STUDENT });
-    expect(results[1]).toEqual({
-      status: "error",
-      row: NEW_STUDENT,
-      reason: "duplicate_in_batch",
-      message: "This student and guardian phone appear more than once in the CSV file.",
-    });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await expect(importStudents([])).resolves.toEqual({ created: 0, rejected: 0, results: [] });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("reports a 409 duplicate from the backend as duplicate_existing, using the backend's message", async () => {
+  it("throws a 400 as an ApiValidationError whose errors.students says why", async () => {
     mockFetchSequence([
       {
         ok: false,
-        status: 409,
-        body: { errors: { guardianPhone: "A student named Lina Daher with guardian phone +961 3 123 456 already exists." } },
+        status: 400,
+        body: { detail: "Validation failed", errors: { students: "Row 5 appears more than once." } },
       },
     ]);
 
-    const results = await importStudents([NEW_STUDENT]);
-    expect(results).toEqual([
-      {
-        status: "error",
-        row: NEW_STUDENT,
-        reason: "duplicate_existing",
-        message: "A student named Lina Daher with guardian phone +961 3 123 456 already exists.",
-      },
-    ]);
+    const error = await importStudents([importRow(2), hadi]).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ApiValidationError);
+    expect((error as ApiValidationError).errors).toEqual({ students: "Row 5 appears more than once." });
   });
 
-  it("reports a plain ApiError 409 (no errors map) as duplicate_existing too", async () => {
-    mockFetchSequence([{ ok: false, status: 409, body: { detail: "Conflict" } }]);
+  it.each([
+    [400, { detail: "Malformed request body" }],
+    [401, undefined],
+    [403, { detail: "Access denied" }],
+    [500, { detail: "An unexpected error occurred" }],
+    [503, undefined],
+  ])("throws a %i as an ApiError with that status, creating nothing client-side", async (status, body) => {
+    mockFetchSequence([{ ok: false, status, body }]);
 
-    const results = await importStudents([NEW_STUDENT]);
-    expect(results).toEqual([
-      { status: "error", row: NEW_STUDENT, reason: "duplicate_existing", message: "Conflict" },
-    ]);
+    const error = await importStudents([importRow(2)]).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).status).toBe(status);
   });
 
-  it("reports a 400 validation failure that isn't a duplicate as invalid_fields", async () => {
-    mockFetchSequence([{ ok: false, status: 400, body: { errors: { grade: "Grade is required." } } }]);
+  it("lets a network failure reject as it is", async () => {
+    const failure = new TypeError("Failed to fetch");
+    mockFetchSequence([failure]);
 
-    const results = await importStudents([NEW_STUDENT]);
-    expect(results).toEqual([
-      { status: "error", row: NEW_STUDENT, reason: "invalid_fields", message: "Grade is required." },
-    ]);
-  });
-
-  it("marks a row as request_failed on a network failure, then skips the API for every row after it", async () => {
-    const third: NewStudent = { ...NEW_STUDENT, firstName: "Zeina", guardianPhone: "+961 3 222 111" };
-    const fetchMock = mockFetchSequence([
-      { ok: true, status: 201, body: STUDENT },
-      new TypeError("Failed to fetch"),
-    ]);
-    const second: NewStudent = { ...NEW_STUDENT, firstName: "Hadi", guardianPhone: "+961 70 333 222" };
-
-    const results = await importStudents([NEW_STUDENT, second, third]);
-    expect(results[0]).toEqual({ status: "success", row: NEW_STUDENT, student: STUDENT });
-    expect(results[1]).toEqual({
-      status: "error",
-      row: second,
-      reason: "request_failed",
-      message: "The request could not be completed. Verify the backend connection and retry this row.",
-    });
-    expect(results[2]).toEqual({
-      status: "error",
-      row: third,
-      reason: "request_failed",
-      message: "Not attempted because the API became unavailable. Retry this row later.",
-    });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await expect(importStudents([importRow(2)])).rejects.toBe(failure);
   });
 });

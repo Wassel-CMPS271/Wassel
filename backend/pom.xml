@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.1.1</version>
+		<version>4.1.2</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.wassel</groupId>
@@ -53,6 +53,11 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-mail</artifactId>
+		</dependency>
+		<!-- Only the health endpoint is exposed (application.yml, management), for the host's health check (SCRUM-285). -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>com.google.ortools</groupId>
@@ -113,7 +118,7 @@
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
-			<!-- Coverage report (SCRUM-151): measures the tests, never fails the build. HTML lands in target/site/jacoco. -->
+			<!-- Coverage (SCRUM-151, SCRUM-292): the report lands in target/site/jacoco; the check below fails verify under the floor. -->
 			<plugin>
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
@@ -131,6 +136,30 @@
 						<goals>
 							<goal>report</goal>
 						</goals>
+					</execution>
+					<!-- The floor (SCRUM-292): verify fails when line coverage of the whole backend drops below this.
+					     Today's value was 96.72% on 2026-11-22; the floor is two points below it and is never lowered.
+					     Raise it only by a deliberate change here, together with the reading in docs/quality/. -->
+					<execution>
+						<id>check</id>
+						<phase>verify</phase>
+						<goals>
+							<goal>check</goal>
+						</goals>
+						<configuration>
+							<rules>
+								<rule>
+									<element>BUNDLE</element>
+									<limits>
+										<limit>
+											<counter>LINE</counter>
+											<value>COVEREDRATIO</value>
+										<minimum>0.9472</minimum>
+										</limit>
+									</limits>
+								</rule>
+							</rules>
+						</configuration>
 					</execution>
 				</executions>
 			</plugin>

@@ -5,6 +5,7 @@ import com.wassel.backend.common.config.ClockConfig;
 import com.wassel.backend.drivers.entity.Driver;
 import com.wassel.backend.drivers.entity.DriverStatus;
 import com.wassel.backend.drivers.repository.DriverRepository;
+import com.wassel.backend.routes.repository.RouteRepository;
 import com.wassel.backend.schools.entity.HalfDay;
 import com.wassel.backend.schools.entity.Holiday;
 import com.wassel.backend.schools.entity.SchoolSettings;
@@ -102,6 +103,9 @@ public abstract class RunCriteriaSupport {
 	protected VehicleRepository vehicleRepository;
 
 	@Autowired
+	protected RouteRepository routeRepository;
+
+	@Autowired
 	protected DriverRepository driverRepository;
 
 	@Autowired
@@ -147,6 +151,11 @@ public abstract class RunCriteriaSupport {
 
 	/** A driver: their sign-in account and the driver record linked to it. */
 	protected record Bus(UUID driverUserId, UUID driverId, UUID vehicleId, String routeId) {
+	}
+
+	/** The same route and vehicle, now driven by another driver. */
+	protected static Bus drivenBy(Bus bus, UUID userId, UUID driverId) {
+		return new Bus(userId, driverId, bus.vehicleId(), bus.routeId());
 	}
 
 	protected UUID aDriverAccount() {

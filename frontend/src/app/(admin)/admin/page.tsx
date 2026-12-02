@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/Card";
-import { CalendarIcon, ClockIcon, MailIcon } from "@/components/ui/icons";
+import { CalendarIcon, ClockIcon, MailIcon, PulseIcon, RouteIcon, StudentIcon } from "@/components/ui/icons";
 import { colors, darkTheme, radius, spacing } from "@/styles/tokens";
 
 interface Feature {
@@ -13,6 +13,22 @@ interface Feature {
 }
 
 const FEATURES: Feature[] = [
+  {
+    title: "Transport today",
+    description:
+      "See every route's runs for a day and how many students were picked up, dropped off, not present or absent.",
+    href: "/admin/transport",
+    cta: "Open transport overview",
+    Icon: RouteIcon,
+  },
+  {
+    title: "Attendance and audit",
+    description:
+      "See who was picked up and dropped off over a date range, every recorded tap, and download the day totals as CSV.",
+    href: "/admin/attendance",
+    cta: "Open attendance and audit",
+    Icon: StudentIcon,
+  },
   {
     title: "School times",
     description:
@@ -36,6 +52,14 @@ const FEATURES: Feature[] = [
     href: "/admin/head-of-transport",
     cta: "Invite head of transportation",
     Icon: MailIcon,
+  },
+  {
+    title: "Platform health",
+    description:
+      "See whether the platform is healthy: requests, response time, server errors, sign-in problems and email delivery since the last restart.",
+    href: "/admin/health",
+    cta: "Open platform health",
+    Icon: PulseIcon,
   },
 ];
 
