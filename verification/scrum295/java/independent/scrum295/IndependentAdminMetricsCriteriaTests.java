@@ -76,6 +76,17 @@ class IndependentAdminMetricsCriteriaTests {
         mvc.perform(get("/actuator/env").with(as(Role.ADMIN))).andExpect(status().isNotFound());
         assertEquals(n(json,"$.requests.total"), n(read(),"$.requests.total"));
     }
+    @Test void headHealthIsPublicButOtherActuatorTargetsRemainPrivate() throws Exception {
+        mvc.perform(head("/actuator/health")).andExpect(status().isOk());
+        for (String path : List.of("/actuator", "/actuator/env", "/actuator/info", "/actuator/health/db")) {
+            mvc.perform(head(path)).andExpect(status().isUnauthorized());
+            mvc.perform(head(path).with(as(Role.ADMIN))).andExpect(status().isNotFound());
+        }
+    }
+    @Test void publicHealthStillRefusesUnauthenticatedWritesAndOptions() throws Exception {
+        mvc.perform(post("/actuator/health")).andExpect(status().isUnauthorized());
+        mvc.perform(options("/actuator/health")).andExpect(status().isUnauthorized());
+    }
     @Test void scriptedHttpStatusesAndFailedLoginsProduceExactCounterDeltas() throws Exception {
         String before = read();
         mvc.perform(get("/api/admin/scrum295-probe/500").with(as(Role.ADMIN))).andExpect(status().isInternalServerError());

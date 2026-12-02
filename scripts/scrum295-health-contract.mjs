@@ -17,3 +17,11 @@ export function verifyPublicHealth(body) {
   }
   return { status: body.status, keys: Object.keys(body).sort() };
 }
+
+// PR212 adds only HEAD on the existing public health path. A successful
+// status alone must not hide a redirect, auth refusal or unexpected body.
+export async function verifyPublicHealthHead(response) {
+  assert.equal(response.status, 200, "Public HEAD health must answer200");
+  assert.equal(await response.text(), "", "HEAD health must not return a body");
+  return { httpStatus: response.status, emptyBody: true };
+}

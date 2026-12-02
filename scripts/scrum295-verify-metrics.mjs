@@ -10,7 +10,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { verifyMetricsSnapshot } from "./scrum295-metrics-contract.mjs";
-import { verifyPublicHealth } from "./scrum295-health-contract.mjs";
+import { verifyPublicHealth, verifyPublicHealthHead } from "./scrum295-health-contract.mjs";
 
 const needed = [
   "SCRUM295_BASE_URL",
@@ -69,9 +69,9 @@ function fieldAt(body, path) {
   return path.split(".").reduce((value, key) => value?.[key], body);
 }
 
-async function request(path, cookie) {
+async function request(path, cookie, method = "GET") {
   const response = await fetch(new URL(path, base), {
-    method: "GET",
+    method,
     headers: cookie ? { Cookie: cookie, Accept: "application/json" } : { Accept: "application/json" },
     signal: AbortSignal.timeout(10_000),
     redirect: "manual",
@@ -84,6 +84,23 @@ test("health remains public and contains no component details", async () => {
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(verifyPublicHealth(body).status, "UP");
+});
+
+test("HEAD health remains public with an empty body", async () => {
+  await verifyPublicHealthHead(await request("/actuator/health", undefined, "HEAD"));
+});
+
+test("HEAD does not open other actuator targets", async () => {
+  for (const path of ["/actuator", "/actuator/env", "/actuator/info", "/actuator/health/db"]) {
+    assert.equal((await request(path, undefined, "HEAD")).status, 401, path);
+    assert.equal((await request(path, cookies.admin, "HEAD")).status, 404, path);
+  }
+});
+
+test("public health still rejects POST and OPTIONS", async () => {
+  for (const method of ["POST", "OPTIONS"]) {
+    assert.equal((await request("/actuator/health", undefined, method)).status, 401, method);
+  }
 });
 
 test("non-health actuator endpoints remain private", async () => {

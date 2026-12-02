@@ -1,5 +1,20 @@
 # SCRUM-295 — independent Sprint 5 verification
 
+## Latest continuation — 2 December 2026
+
+Merged develop `7ae1fd9`, preserving all prior changes and resolving the coverage
+document conflict with both sides retained. [PR212 and Hashem's comment review](2026-12-02-health-and-owner-review.md)
+supersede earlier owner-action summaries: live **GET200/HEAD200 health**, private
+HEAD targets and OPTIONS401 are verified. Added independent HEAD/privacy checks;
+**144/144 local controls pass**, with no failures/skips.
+
+Our prior burst passes the owner's documented3s sign-in phase rule but fails the
+literal1s Jira criterion. Both remain reported; no threshold changed. Production's
+120-email cap is intentional; an explicitly declared fake-mail replay cap is a
+test fixture, not a production-cap defect. Still needed: sanitized raw current-source
+load evidence, criterion reconciliation and real monitor URL/method/interval/contact
+settings. **PR183 remains Draft; Jira was not changed.** Earlier dated evidence stays.
+
 ## Latest continuation — 1 December 2026
 
 The [completion follow-up](2026-12-01-final-follow-up.md) supersedes earlier

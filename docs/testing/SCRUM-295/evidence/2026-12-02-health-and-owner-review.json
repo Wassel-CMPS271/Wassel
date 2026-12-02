@@ -1,0 +1,161 @@
+{
+  "date": "2026-12-02",
+  "timezone": "Asia/Beirut",
+  "develop": "7ae1fd9",
+  "mergeCommit": "2271f96",
+  "healthFix": {
+    "pr": 212,
+    "mergeSha": "edb0531a55a980e06ce99256f1cfd2f000ed7d8b",
+    "reviewedHead": "0999149e33f4479555750cd89838f94adaefdfb2",
+    "merged": true,
+    "liveHeadDefectResolved": true
+  },
+  "hashemComment": {
+    "url": "https://github.com/Wassel-CMPS271/Wassel/pull/183#issuecomment-7315528634",
+    "createdAt": "2026-12-01T15:12:36Z",
+    "rawSummariesAttached": false,
+    "ownerReported": {
+      "mail800ms": {
+        "passwordP50ms": 924,
+        "passwordP95ms": 963,
+        "wholeSignInP95ms": 981
+      },
+      "mail0ms": {
+        "passwordP50ms": 114,
+        "passwordP95ms": 135,
+        "wholeSignInP95ms": 158
+      },
+      "fullReplay": {
+        "steadyP95ms": 66,
+        "previousSteadyP95ms": 45,
+        "serverErrors": 0,
+        "failedSignIns": 0,
+        "declaredUsers": 300,
+        "declaredSeconds": 600,
+        "fixtureCapRaised": true,
+        "exactFixtureCap": null,
+        "sourceSha": null,
+        "achievedBackendRps": null
+      }
+    }
+  },
+  "previousIndependentBurst": {
+    "source": "a6a332d147508d828b18c181e6f055c0b196c98b",
+    "passwordP95ms": 1003.0556792,
+    "wholeP95ms": 1024.06594345,
+    "codeP95ms": 25.2001549,
+    "serverErrors": 0,
+    "failedSignIns": 0,
+    "script3SecondSignInPhasesPass": true,
+    "strict1SecondSignInPhasesPass": false,
+    "originalFailurePreserved": true,
+    "thresholdsChanged": false
+  },
+  "productionQuota": {
+    "authDailyCap": 120,
+    "notificationDailyCap": 150,
+    "providerDailyLimit": 300,
+    "providerLimitSource": "Hashem's linked comment; no private provider account accessed",
+    "productionCapChangeRequested": false
+  },
+  "publicObservations": [
+    {
+      "method": "GET",
+      "url": "https://wassel-production-a0724bec.up.railway.app/actuator/health",
+      "at": "2026-12-02T11:00:57.388717+00:00",
+      "status": 200,
+      "bodyBytes": 49,
+      "health": {
+        "status": "UP",
+        "keys": [
+          "groups",
+          "status"
+        ],
+        "groups": [
+          "liveness",
+          "readiness"
+        ]
+      }
+    },
+    {
+      "method": "HEAD",
+      "url": "https://wassel-production-a0724bec.up.railway.app/actuator/health",
+      "at": "2026-12-02T11:00:58.353843+00:00",
+      "status": 200,
+      "bodyBytes": 0
+    },
+    {
+      "method": "OPTIONS",
+      "url": "https://wassel-production-a0724bec.up.railway.app/actuator/health",
+      "at": "2026-12-02T11:00:58.659768+00:00",
+      "status": 401,
+      "bodyBytes": 0
+    },
+    {
+      "method": "HEAD",
+      "url": "https://wassel-production-a0724bec.up.railway.app/actuator/env",
+      "at": "2026-12-02T11:00:58.959003+00:00",
+      "status": 401,
+      "bodyBytes": 0
+    },
+    {
+      "method": "HEAD",
+      "url": "https://wassel-production-a0724bec.up.railway.app/actuator/health/db",
+      "at": "2026-12-02T11:00:59.274454+00:00",
+      "status": 401,
+      "bodyBytes": 0
+    },
+    {
+      "method": "HEAD",
+      "url": "https://wassel-sooty.vercel.app/",
+      "at": "2026-12-02T11:00:59.549473+00:00",
+      "status": 200,
+      "bodyBytes": 0
+    }
+  ],
+  "publicMonitorFeed": {
+    "at": "2026-12-02",
+    "url": "https://stats.uptimerobot.com/api/getMonitorList/0oDCmNKnPa",
+    "monitors": [
+      {
+        "id": 804836042,
+        "name": "wassel-production-a0724bec.up.railway.app",
+        "status": "success",
+        "url": null,
+        "methodPublished": false,
+        "intervalPublished": false,
+        "contactsPublished": false
+      },
+      {
+        "id": 804836043,
+        "name": "wassel-sooty.vercel.app",
+        "status": "success",
+        "url": null,
+        "methodPublished": false,
+        "intervalPublished": false,
+        "contactsPublished": false
+      }
+    ]
+  },
+  "localControls": {
+    "tests": 144,
+    "passed": 144,
+    "failed": 0,
+    "skipped": 0,
+    "general": 140,
+    "k6Adapter": 4
+  },
+  "currentNativeCriteria": {
+    "status": "Not yet executed after new tests; assessed at PR Checks"
+  },
+  "currentIsolatedHttp": {
+    "status": "Not yet executed after new checks; assessed at PR Checks"
+  },
+  "fullLoadExecuted": false,
+  "externalOutageExecuted": false,
+  "productionRuntimeFilesEdited": false,
+  "allMergeConflictsResolved": true,
+  "draft": true,
+  "jiraStatusChanged": false,
+  "mergePerformed": false
+}

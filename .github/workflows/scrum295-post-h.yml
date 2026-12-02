@@ -13,7 +13,6 @@ on:
         description: 'Reviewed full commit SHA for an explicitly authorized disposable replay'
         type: string
         required: true
-        default: '8b2ce62e8ee407983a7216573c516c182bcfdab0'
       scope:
         description: 'Isolated runtime scope; full keeps the capacity preflight'
         type: choice

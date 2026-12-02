@@ -33,6 +33,12 @@ async function fixture(options = {}) {
     let data = null;
     if (request.method === "GET" && request.url === "/actuator/health") {
       code = 200; data = options.health ?? { status: "UP" };
+    } else if (request.method === "HEAD" && request.url === "/actuator/health") {
+      code = options.headStatus ?? 200;
+    } else if (["POST", "OPTIONS"].includes(request.method) && request.url === "/actuator/health") {
+      code = options.openHealthMethod === request.method ? 204 : 401;
+    } else if (request.method === "HEAD" && ["/actuator", "/actuator/env", "/actuator/info", "/actuator/health/db"].includes(request.url)) {
+      code = options.openHeadPath === request.url ? 200 : role ? 404 : 401;
     } else if (request.method === "GET" && request.url === "/actuator/env") {
       code = role ? 404 : 401;
     } else if (request.method === "GET" && (request.url === "/api/admin/test-metrics" || request.url === "/api/admin/metrics")) {
@@ -92,10 +98,10 @@ test("passes the healthy endpoint with all role restrictions and metrics", async
   });
 });
 
-test("accepts real grouped health while retaining all seven access checks", async () => {
+test("accepts real grouped health while retaining all ten access checks", async () => {
   await againstFixture({health:{status:"UP",groups:["liveness","readiness"]}}, async origin => {
     const result=await runVerifier(origin);
-    assert.equal(result.code,0,result.output); assert.match(result.output,/tests 7/);
+    assert.equal(result.code,0,result.output); assert.match(result.output,/tests 10/);
   });
 });
 test("a leaking health payload fails the real HTTP verifier", async () => {
@@ -142,11 +148,11 @@ const canonical = () => ({
 });
 const canonicalEnv = { SCRUM295_METRICS_PATH: "/api/admin/metrics", SCRUM295_FIELDS: JSON.stringify(METRIC_FIELDS) };
 
-test("canonical endpoint performs all seven smoke checks using the actual nested contract", async () => {
+test("canonical endpoint performs all ten smoke checks using the actual nested contract", async () => {
   await againstFixture({ payload: canonical() }, async origin => {
     const result = await runVerifier(origin, canonicalEnv);
     assert.equal(result.code, 0, result.output);
-    assert.match(result.output, /tests 7/);
+    assert.match(result.output, /tests 10/);
   });
 });
 test("canonical cold-start null p95 is not replaced with a fabricated zero", async () => {
@@ -155,7 +161,7 @@ test("canonical cold-start null p95 is not replaced with a fabricated zero", asy
   payload.signIns = { failed: 0, lockouts: 0 }; payload.notifications = { sent: 0, failed: 0, successRate: null };
   await againstFixture({ payload }, async origin => {
     const result = await runVerifier(origin, canonicalEnv);
-    assert.equal(result.code, 0, result.output); assert.match(result.output, /tests 7/);
+    assert.equal(result.code, 0, result.output); assert.match(result.output, /tests 10/);
   });
 });
 test("canonical endpoint must disclose restart semantics", async () => {
@@ -170,5 +176,32 @@ test("canonical endpoint rejects a fabricated success ratio", async () => {
   await againstFixture({ payload }, async origin => {
     const result = await runVerifier(origin, canonicalEnv);
     assert.notEqual(result.code, 0); assert.match(result.output, /disagrees with its counters/);
+  });
+});
+
+test("rejects the original HEAD401 defect despite a healthy GET", async () => {
+  await againstFixture({ headStatus: 401 }, async origin => {
+    const result = await runVerifier(origin);
+    assert.notEqual(result.code, 0); assert.match(result.output, /Public HEAD health must answer200/);
+  });
+});
+
+test("does not accept a redirected HEAD as the actual health endpoint", async () => {
+  await againstFixture({ headStatus: 302 }, async origin => {
+    const result = await runVerifier(origin); assert.notEqual(result.code, 0);
+  });
+});
+
+test("rejects HEAD exposure of a non-health actuator target", async () => {
+  await againstFixture({ openHeadPath: "/actuator/health/db" }, async origin => {
+    const result = await runVerifier(origin); assert.notEqual(result.code, 0);
+    assert.match(result.output, /HEAD does not open other actuator targets/);
+  });
+});
+
+test("rejects an opened OPTIONS method on public health", async () => {
+  await againstFixture({ openHealthMethod: "OPTIONS" }, async origin => {
+    const result = await runVerifier(origin); assert.notEqual(result.code, 0);
+    assert.match(result.output, /public health still rejects POST and OPTIONS/);
   });
 });

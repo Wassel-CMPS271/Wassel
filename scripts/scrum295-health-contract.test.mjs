@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { verifyPublicHealth } from "./scrum295-health-contract.mjs";
+import { verifyPublicHealth, verifyPublicHealthHead } from "./scrum295-health-contract.mjs";
 
 test("accepts the minimal approved public status", () => {
   assert.deepEqual(verifyPublicHealth({status:"UP"}), {status:"UP",keys:["status"]});
@@ -11,6 +11,10 @@ test("accepts observed Spring group names without inventing an exact status-only
 });
 test("DOWN remains DOWN rather than being converted into a healthy pass", () => {
   assert.equal(verifyPublicHealth({status:"DOWN"}).status,"DOWN");
+});
+
+test("a HEAD200 cannot conceal an unexpected response body", async () => {
+  await assert.rejects(verifyPublicHealthHead(new Response("private details", { status: 200 })), /must not return a body/);
 });
 for (const field of ["components","details","database","password","version","_links"]) {
   test("rejects public " + field + " even if status is UP", () => {
