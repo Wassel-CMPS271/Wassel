@@ -20,7 +20,8 @@ import type { ChangeEvent, KeyboardEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import type { ImportRow, StudentImport } from "@/lib/api/students";
+import { ApiError, ApiValidationError } from "@/lib/api/errors";
+import { ImportTooLargeError, type ImportResult, type ImportRow } from "@/lib/api/students";
 import {
   IMPORT_FIELDS,
   MAX_IMPORT_ROWS,
@@ -42,13 +43,13 @@ function isSkipped(row: PreviewRow): row is SkippedRow {
 function problemText(problem: ImportProblem): string {
   const head = problem.name ? `Row ${problem.row} · ${problem.name}` : `Row ${problem.row}`;
   const body = problem.messages.join("; ");
-  return `${head} — ${problem.kind === "notSent" ? `Not sent: ${body}` : body}`;
+  return `${head} — ${body}`;
 }
 
 type Step = "select" | "preview" | "results";
 
 interface ImportStudentsFormProps {
-  onImport: (rows: ImportRow[]) => Promise<StudentImport>;
+  onImport: (rows: ImportRow[]) => Promise<ImportResult>;
 }
 
 export function ImportStudentsForm({ onImport }: ImportStudentsFormProps) {
@@ -60,7 +61,9 @@ export function ImportStudentsForm({ onImport }: ImportStudentsFormProps) {
   const [selectError, setSelectError] = useState<string | undefined>();
   const [submitError, setSubmitError] = useState<string | undefined>();
   const [isImporting, setIsImporting] = useState(false);
-  const [outcome, setOutcome] = useState<StudentImport | undefined>();
+  const [outcome, setOutcome] = useState<ImportResult | undefined>();
+  // An earlier attempt of this file ended with no answer at all: the server may have saved its rows.
+  const [lostAnswer, setLostAnswer] = useState(false);
 
   const triggerRef = useRef<HTMLButtonElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -92,6 +95,7 @@ export function ImportStudentsForm({ onImport }: ImportStudentsFormProps) {
     setSubmitError(undefined);
     setIsImporting(false);
     setOutcome(undefined);
+    setLostAnswer(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
@@ -145,6 +149,7 @@ export function ImportStudentsForm({ onImport }: ImportStudentsFormProps) {
     setRows([]);
     setSkipped([]);
     setSubmitError(undefined);
+    setLostAnswer(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
@@ -158,8 +163,18 @@ export function ImportStudentsForm({ onImport }: ImportStudentsFormProps) {
       // Only the rows that passed the preview's checks are sent.
       setOutcome(await onImport(rows));
       setStep("results");
-    } catch {
-      setSubmitError("Something went wrong. Please try again.");
+    } catch (error) {
+      if (error instanceof ApiValidationError && error.errors.students) {
+        // A 400 about the request as a whole: the preview stays as it was, so the file can be fixed and sent again.
+        setSubmitError(error.errors.students);
+      } else {
+        // No answer at all (a network failure or a timeout) may still have created the rows; any status
+        // (a 401, 403, 500) and a file the form should never have sent did not.
+        if (!(error instanceof ApiError) && !(error instanceof ApiValidationError) && !(error instanceof ImportTooLargeError)) {
+          setLostAnswer(true);
+        }
+        setSubmitError("Something went wrong. Please try again.");
+      }
     } finally {
       setIsImporting(false);
     }
@@ -194,10 +209,13 @@ export function ImportStudentsForm({ onImport }: ImportStudentsFormProps) {
     }
   }
 
-  const problems = outcome ? problemList(rows, outcome.result.results, skipped, outcome.notSent) : [];
-  const createdCount = outcome?.result.created ?? 0;
-  const rejectedCount = outcome?.result.rejected ?? 0;
-  const notSentCount = outcome?.notSent.length ?? 0;
+  const problems = outcome ? problemList(rows, outcome.results, skipped) : [];
+  const createdCount = outcome?.created ?? 0;
+  const rejectedCount = outcome?.rejected ?? 0;
+  // After an attempt with no answer, "already exists" may be the failed attempt's own work.
+  const showRetryNote =
+    lostAnswer && outcome !== undefined &&
+    outcome.results.some((result) => result.status === "rejected" && Object.values(result.errors).some((message) => /already exists/i.test(message)));
 
   return (
     <>
@@ -440,14 +458,13 @@ export function ImportStudentsForm({ onImport }: ImportStudentsFormProps) {
                         {createdCount} student{createdCount === 1 ? "" : "s"} added.
                       </p>
                       <p className="text-sm" style={{ color: darkTheme.text.secondary }}>
-                        Created: {createdCount} · Rejected: {rejectedCount} · Skipped: {skipped.length} · Not sent:{" "}
-                        {notSentCount}
+                        Created: {createdCount} · Rejected: {rejectedCount} · Skipped: {skipped.length}
                       </p>
 
-                      {notSentCount > 0 && (
+                      {showRetryNote && (
                         <p className="text-sm" style={{ color: colors.warning[500] }}>
-                          The import stopped before every row was sent. A row marked as possibly saved may
-                          already be in the roster, so check the roster before importing this file again.
+                          An earlier attempt of this file got no answer. Rows marked &quot;already exists&quot; may
+                          have been added by that attempt.
                         </p>
                       )}
 

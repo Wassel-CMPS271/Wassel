@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { importStudents, type ImportRow, type StudentImport } from "@/lib/api/students";
+import { importStudents, type ImportResult, type ImportRow } from "@/lib/api/students";
 import { ImportStudentsForm } from "./ImportStudentsForm";
 
 afterEach(() => {
@@ -17,8 +17,10 @@ const IMPORT_URL = "http://localhost:8080/api/head-of-transport/students/import"
 type RowAnswer = "created" | { errors: Record<string, string> };
 type Failure = { status: number; body?: unknown } | Error;
 
-function stubBackend(answer: RowAnswer[] | Failure) {
+function stubBackend(...steps: Array<RowAnswer[] | Failure>) {
+  let calls = 0;
   const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+    const answer = steps[Math.min(calls++, steps.length - 1)];
     if (answer instanceof Error) throw answer;
     if (!Array.isArray(answer)) {
       return { ok: false, status: answer.status, json: async () => answer.body };
@@ -52,7 +54,7 @@ function postedRows(fetchMock: ReturnType<typeof stubBackend>) {
 
 // The real API call behind a spy, so the tests can check what the form passed.
 function realImport() {
-  return vi.fn<(rows: ImportRow[]) => Promise<StudentImport>>(importStudents);
+  return vi.fn<(rows: ImportRow[]) => Promise<ImportResult>>(importStudents);
 }
 
 function openForm() {
@@ -105,7 +107,7 @@ it("previews a valid file's rows and imports them, showing the result and lettin
 
   expect(await within(dialog).findByText("Import complete")).toBeInTheDocument();
   expect(within(dialog).getByText("2 students added.")).toBeInTheDocument();
-  expect(within(dialog).getByText("Created: 2 · Rejected: 0 · Skipped: 0 · Not sent: 0")).toBeInTheDocument();
+  expect(within(dialog).getByText("Created: 2 · Rejected: 0 · Skipped: 0")).toBeInTheDocument();
   expect(within(dialog).queryByRole("list")).not.toBeInTheDocument();
   expect(fetchMock).toHaveBeenCalledTimes(1);
   expect(fetchMock.mock.calls[0][0]).toBe(IMPORT_URL);
@@ -129,7 +131,7 @@ it("lists a row the server rejected with its line, name, field label and the ser
 
   await within(dialog).findByText("Import complete");
   expect(within(dialog).getByText("1 student added.")).toBeInTheDocument();
-  expect(within(dialog).getByText("Created: 1 · Rejected: 1 · Skipped: 0 · Not sent: 0")).toBeInTheDocument();
+  expect(within(dialog).getByText("Created: 1 · Rejected: 1 · Skipped: 0")).toBeInTheDocument();
   expect(problemItems(dialog)).toEqual([
     "Row 3 · Hadi Bou Saab — Guardian phone: A student named Hadi Bou Saab with guardian phone +961 70 333 222 already exists.",
   ]);
@@ -277,7 +279,7 @@ it("shows one list sorted by line that mixes skipped and rejected rows", async (
 
   await within(dialog).findByText("Import complete");
   expect(fetchMock).toHaveBeenCalledTimes(1);
-  expect(within(dialog).getByText("Created: 3 · Rejected: 1 · Skipped: 1 · Not sent: 0")).toBeInTheDocument();
+  expect(within(dialog).getByText("Created: 3 · Rejected: 1 · Skipped: 1")).toBeInTheDocument();
   expect(problemItems(dialog)).toEqual([
     'Row 3 · Rami Aziz — Guardian phone: Use a format like "+961 3 123 456" or "+961 70 234 567"',
     "Row 4 · Nour Haddad — Grade: Grade is required",
@@ -285,55 +287,106 @@ it("shows one list sorted by line that mixes skipped and rejected rows", async (
   expect(within(dialog).queryByText(/The import stopped/)).not.toBeInTheDocument();
 });
 
-it("lists every sent row as not sent, with the stopped note, when the request gets no answer", async () => {
-  const fetchMock = stubBackend(new TypeError("Failed to fetch"));
+const ALREADY_EXISTS = {
+  guardianPhone: "A student named Lina Daher with guardian phone +961 3 123 456 already exists.",
+};
+
+async function openPreview(dialog: HTMLElement, content = VALID_CSV) {
+  selectFile(dialog, content);
+  await within(dialog).findByText("Preview: students.csv");
+}
+
+it("shows a 400's errors.students and leaves the preview as it was, with nothing imported", async () => {
+  const fetchMock = stubBackend({ status: 400, body: { detail: "Validation failed", errors: { students: "Row 3 appears more than once." } } });
   render(<ImportStudentsForm onImport={realImport()} />);
 
   const dialog = openForm();
-  selectFile(
-    dialog,
-    [
-      HEADER,
-      "Lina,Daher,Grade 4,Rami Daher,+961 3 123 456",
-      "Rami,Aziz,Grade 2,Samir Aziz,03 444 333",
-      "Nour,Haddad,,Karim Haddad,+961 3 555 666",
-      "Hadi,Bou Saab,Grade 5,Lina Bou Saab,+961 70 333 222",
-      "Zeina,Fakhoury,Grade 3,Nabil Fakhoury,+961 3 222 111",
-    ].join("\n"),
-  );
-  await within(dialog).findByText("Preview: students.csv");
-  fireEvent.click(within(dialog).getByRole("button", { name: "Import 4 students" }));
+  await openPreview(dialog);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Import 2 students" }));
 
-  await within(dialog).findByText("Import complete");
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent("Row 3 appears more than once.");
+  expect(within(dialog).getByText("Preview: students.csv")).toBeInTheDocument();
+  expect(within(dialog).queryByText("Import complete")).not.toBeInTheDocument();
+  expect(within(dialog).getByRole("button", { name: "Import 2 students" })).toBeEnabled();
   expect(fetchMock).toHaveBeenCalledTimes(1);
-  expect(within(dialog).getByText("Created: 0 · Rejected: 0 · Skipped: 1 · Not sent: 4")).toBeInTheDocument();
-  expect(problemItems(dialog)).toEqual([
-    "Row 2 · Lina Daher — Not sent: The import stopped here. These rows may or may not have been saved.",
-    "Row 3 · Rami Aziz — Not sent: The import stopped here. These rows may or may not have been saved.",
-    "Row 4 · Nour Haddad — Grade: Grade is required",
-    "Row 5 · Hadi Bou Saab — Not sent: The import stopped here. These rows may or may not have been saved.",
-    "Row 6 · Zeina Fakhoury — Not sent: The import stopped here. These rows may or may not have been saved.",
-  ]);
-  expect(
-    within(dialog).getByText(/The import stopped before every row was sent\. A row marked as possibly saved may already be in the roster/),
-  ).toBeInTheDocument();
 });
 
-it("says nothing was saved when the server refuses the whole request", async () => {
-  stubBackend({ status: 403, body: { detail: "Access denied" } });
+it.each([
+  [401, undefined],
+  [403, { detail: "Access denied" }],
+  [500, { detail: "An unexpected error occurred" }],
+])("says something went wrong for a %i and stays on the preview", async (status, body) => {
+  stubBackend({ status, body });
   render(<ImportStudentsForm onImport={realImport()} />);
 
   const dialog = openForm();
-  selectFile(dialog, VALID_CSV);
-  await within(dialog).findByText("Preview: students.csv");
+  await openPreview(dialog);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Import 2 students" }));
+
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent("Something went wrong. Please try again.");
+  expect(within(dialog).getByText("Preview: students.csv")).toBeInTheDocument();
+  expect(within(dialog).queryByText("Import complete")).not.toBeInTheDocument();
+});
+
+it("after a network failure, says on the retry's results that rows marked 'already exists' may come from the failed attempt", async () => {
+  const fetchMock = stubBackend(new TypeError("Failed to fetch"), ["created", { errors: ALREADY_EXISTS }]);
+  render(<ImportStudentsForm onImport={realImport()} />);
+
+  const dialog = openForm();
+  await openPreview(dialog);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Import 2 students" }));
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent("Something went wrong. Please try again.");
+  expect(within(dialog).queryByText(/earlier attempt/)).not.toBeInTheDocument();
+
+  fireEvent.click(within(dialog).getByRole("button", { name: "Import 2 students" }));
+  await within(dialog).findByText("Import complete");
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(within(dialog).getByText(/An earlier attempt of this file got no answer\. Rows marked "already exists" may have been added by that attempt\./)).toBeInTheDocument();
+});
+
+it("shows no retry note after a network failure when no row is marked 'already exists'", async () => {
+  stubBackend(new TypeError("Failed to fetch"), ["created", "created"]);
+  render(<ImportStudentsForm onImport={realImport()} />);
+
+  const dialog = openForm();
+  await openPreview(dialog);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Import 2 students" }));
+  await within(dialog).findByRole("alert");
   fireEvent.click(within(dialog).getByRole("button", { name: "Import 2 students" }));
 
   await within(dialog).findByText("Import complete");
-  expect(within(dialog).getByText("Created: 0 · Rejected: 0 · Skipped: 0 · Not sent: 2")).toBeInTheDocument();
-  expect(problemItems(dialog)).toEqual([
-    "Row 2 · Lina Daher — Not sent: The server refused the import. Nothing was saved.",
-    "Row 3 · Hadi Bou Saab — Not sent: The server refused the import. Nothing was saved.",
-  ]);
+  expect(within(dialog).queryByText(/earlier attempt/)).not.toBeInTheDocument();
+});
+
+it("shows no retry note after a failure that had an answer, even if a row is marked 'already exists'", async () => {
+  stubBackend({ status: 500, body: { detail: "An unexpected error occurred" } }, ["created", { errors: ALREADY_EXISTS }]);
+  render(<ImportStudentsForm onImport={realImport()} />);
+
+  const dialog = openForm();
+  await openPreview(dialog);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Import 2 students" }));
+  await within(dialog).findByRole("alert");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Import 2 students" }));
+
+  await within(dialog).findByText("Import complete");
+  expect(within(dialog).queryByText(/earlier attempt/)).not.toBeInTheDocument();
+});
+
+it("forgets an earlier failed attempt when another file is picked", async () => {
+  stubBackend(new TypeError("Failed to fetch"), ["created", { errors: ALREADY_EXISTS }]);
+  render(<ImportStudentsForm onImport={realImport()} />);
+
+  const dialog = openForm();
+  await openPreview(dialog);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Import 2 students" }));
+  await within(dialog).findByRole("alert");
+
+  fireEvent.click(within(dialog).getByRole("button", { name: /Choose a different file/ }));
+  await openPreview(dialog);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Import 2 students" }));
+
+  await within(dialog).findByText("Import complete");
+  expect(within(dialog).queryByText(/earlier attempt/)).not.toBeInTheDocument();
 });
 
 it("does not show the stopped note when every row got an answer", async () => {
@@ -392,8 +445,8 @@ it("sends nothing for a file whose rows are all skipped, and says there is nothi
 });
 
 it("keeps the dialog open on Escape while an import is running", async () => {
-  let finish: (outcome: StudentImport) => void = () => {};
-  const onImport = vi.fn(() => new Promise<StudentImport>((resolve) => { finish = resolve; }));
+  let finish: (outcome: ImportResult) => void = () => {};
+  const onImport = vi.fn(() => new Promise<ImportResult>((resolve) => { finish = resolve; }));
   render(<ImportStudentsForm onImport={onImport} />);
 
   const dialog = openForm();
@@ -405,7 +458,7 @@ it("keeps the dialog open on Escape while an import is running", async () => {
   fireEvent.keyDown(dialog, { key: "Escape" });
   expect(screen.getByRole("dialog")).toBeInTheDocument();
 
-  finish({ result: { created: 0, rejected: 0, results: [] }, notSent: [] });
+  finish({ created: 0, rejected: 0, results: [] });
   expect(await within(dialog).findByText("Import complete")).toBeInTheDocument();
   fireEvent.keyDown(dialog, { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -463,7 +516,7 @@ it("reads the contract's sample file into request.json's six rows and shows resp
   await within(dialog).findByText("Import complete");
   expect(postedRows(fetchMock).map((row) => row.firstName)).toEqual(["Zeina", "Hadi", "Rami", "zeina", "Tarek"]);
   expect(within(dialog).getByText("2 students added.")).toBeInTheDocument();
-  expect(within(dialog).getByText("Created: 2 · Rejected: 3 · Skipped: 1 · Not sent: 0")).toBeInTheDocument();
+  expect(within(dialog).getByText("Created: 2 · Rejected: 3 · Skipped: 1")).toBeInTheDocument();
   expect(problemItems(dialog)).toEqual([
     'Row 5 · Rami Aziz — Guardian phone: Use a format like "+961 3 123 456" or "+961 70 234 567"',
     "Row 6 · zeina FAKHOURY — Guardian phone: Same student and guardian phone as row 2.",

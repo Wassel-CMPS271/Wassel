@@ -5,6 +5,7 @@ import { getRouteAssignments, type RouteAssignment, type RouteAssignments } from
 import {
   addStudentWithAddress,
   getStudents,
+  importStudents,
   setStudentLocation,
   updateStudentAddress,
   type Student,
@@ -16,6 +17,7 @@ vi.mock("@/lib/api/students", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api/students")>()),
   getStudents: vi.fn(),
   addStudentWithAddress: vi.fn(),
+  importStudents: vi.fn(),
   updateStudentAddress: vi.fn(),
   setStudentLocation: vi.fn(),
 }));
@@ -1034,4 +1036,76 @@ it("ignores Escape on the best-route panel while a placement is in flight, same 
   // Once it's settled, Escape closes the panel as usual.
   fireEvent.keyDown(screen.getByRole("heading", { name: "Best route for Nora Fakhoury" }), { key: "Escape" });
   expect(screen.queryByRole("heading", { name: "Best route for Nora Fakhoury" })).not.toBeInTheDocument();
+});
+
+const IMPORT_CSV =
+  "firstName,lastName,grade,guardianName,guardianPhone\n" +
+  "Rami,Aziz,Grade 2,Samir Aziz,+961 3 444 333\n";
+const RAMI: Student = { ...LINA, id: "st-5", firstName: "Rami", lastName: "Aziz", address: null, guardianPhone: "+961 3 444 333" };
+const NOUR: Student = { ...LINA, id: "st-6", firstName: "Nour", lastName: "Haddad", address: null };
+
+async function importOneFile() {
+  const dialogTrigger = screen.getByRole("button", { name: "Import CSV" });
+  fireEvent.click(dialogTrigger);
+  const dialog = screen.getByRole("dialog");
+  const file = new File([IMPORT_CSV], "students.csv", { type: "text/csv" });
+  fireEvent.change(within(dialog).getByLabelText("CSV file"), { target: { files: [file] } });
+  await within(dialog).findByText("Preview: students.csv");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Import 1 student" }));
+  await within(dialog).findByText("Import complete");
+}
+
+it("reloads the roster from the server after an import instead of adding the imported rows itself", async () => {
+  vi.mocked(importStudents).mockResolvedValue({
+    created: 1,
+    rejected: 0,
+    results: [{ row: 2, status: "created", student: RAMI }],
+  });
+  // The server's list after the import also holds a student another head added meanwhile.
+  vi.mocked(getStudents)
+    .mockResolvedValueOnce([LINA, HADI])
+    .mockResolvedValueOnce([LINA, HADI, RAMI, NOUR]);
+  render(<StudentsPage />);
+  await screen.findByText("Lina Daher");
+
+  await importOneFile();
+
+  await waitFor(() => expect(getStudents).toHaveBeenCalledTimes(2));
+  expect(await screen.findByText("Nour Haddad")).toBeInTheDocument();
+  expect(screen.getAllByText("Rami Aziz")).toHaveLength(1);
+  expect(await screen.findByText("1 student imported.")).toBeInTheDocument();
+});
+
+it("does not reload the roster when the import created nobody", async () => {
+  vi.mocked(importStudents).mockResolvedValue({
+    created: 0,
+    rejected: 1,
+    results: [{ row: 2, status: "rejected", errors: { guardianPhone: "Taken" } }],
+  });
+  vi.mocked(getStudents).mockResolvedValue([LINA, HADI]);
+  render(<StudentsPage />);
+  await screen.findByText("Lina Daher");
+
+  await importOneFile();
+
+  expect(getStudents).toHaveBeenCalledTimes(1);
+});
+
+it("keeps showing the roster and gives a toast if the refresh after an import fails", async () => {
+  vi.mocked(importStudents).mockResolvedValue({
+    created: 1,
+    rejected: 0,
+    results: [{ row: 2, status: "created", student: RAMI }],
+  });
+  vi.mocked(getStudents)
+    .mockResolvedValueOnce([LINA, HADI])
+    .mockRejectedValueOnce(new Error("down"));
+  render(<StudentsPage />);
+  await screen.findByText("Lina Daher");
+
+  await importOneFile();
+
+  expect(await screen.findByText("Couldn't refresh the roster after the import. Please reload the page.")).toBeInTheDocument();
+  expect(screen.getByText("Lina Daher")).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });

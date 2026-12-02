@@ -6,7 +6,7 @@ import { addressRequestsApi } from "@/lib/api/addressRequests";
 import { getParents, type Parent } from "@/lib/api/parents";
 import type { BestRoutePlacement } from "@/lib/api/roster";
 import { getRouteAssignments, type Route, type RouteAssignment, type RouteAssignments } from "@/lib/api/routes";
-import { addStudentWithAddress, getStudents, importStudents, matchesFilters, setStudentLocation, updateStudentAddress, STUDENT_STATUS_LABELS, type ImportRow, type NewStudentWithAddress, type StudentImport, type Student } from "@/lib/api/students";
+import { addStudentWithAddress, getStudents, importStudents, matchesFilters, setStudentLocation, updateStudentAddress, STUDENT_STATUS_LABELS, type ImportResult, type ImportRow, type NewStudentWithAddress, type Student } from "@/lib/api/students";
 import { AddStudentForm } from "./AddStudentForm";
 import { AddressRequestsSection } from "./AddressRequestsSection";
 import { ImportStudentsForm } from "./ImportStudentsForm";
@@ -140,19 +140,23 @@ export default function StudentsPage() {
 
   // After an address-request approval: approval writes the requested address
   // (and, if it carried a pin, the student's pin) on the student in the same
-  // backend transaction, so the roster must refresh to show it. Runs without
-  // the loading skeleton so the roster (and anything open on its rows) stays
-  // visible, and a failure here never replaces the roster with the error
-  // state, just a toast.
-  const reloadStudentsInBackground = useCallback(async () => {
-    try {
-      const data = await getStudents();
-      setStudents(data);
-      setLoadError(undefined);
-    } catch {
-      pushToast("Couldn't refresh the roster after the approval. Please reload the page.");
-    }
-  }, [pushToast]);
+  // backend transaction, so the roster must refresh to show it. Also after a
+  // CSV import, so what the head sees is the server's list (the import
+  // contract). Runs without the loading skeleton so the roster (and anything
+  // open on its rows) stays visible, and a failure here never replaces the
+  // roster with the error state, just a toast.
+  const reloadStudentsInBackground = useCallback(
+    async (failureNotice = "Couldn't refresh the roster after the approval. Please reload the page.") => {
+      try {
+        const data = await getStudents();
+        setStudents(data);
+        setLoadError(undefined);
+      } catch {
+        pushToast(failureNotice);
+      }
+    },
+    [pushToast],
+  );
 
   // Loaded in parallel with the roster, like the routes: a failure never
   // blocks the roster, the rows just fall back to "Linked"/"Not assigned".
@@ -255,12 +259,13 @@ export default function StudentsPage() {
     pushToast(`Placed on ${route.name} as stop ${placement.position}, pickup ${placement.arrivalTime}.`);
   }
 
-  async function handleImport(rows: ImportRow[]): Promise<StudentImport> {
+  // The roster is reloaded from the server rather than built from the import's answer, so it shows exactly what
+  // was saved (and anything another head added meanwhile). The results step does not wait for the reload.
+  async function handleImport(rows: ImportRow[]): Promise<ImportResult> {
     const outcome = await importStudents(rows);
-    const added = outcome.result.results.flatMap((result) => result.status === "created" ? [result.student] : []);
-    if (added.length > 0) {
-      setStudents((prev) => [...prev, ...added]);
-      pushToast(`${added.length} student${added.length === 1 ? "" : "s"} imported.`);
+    if (outcome.created > 0) {
+      pushToast(`${outcome.created} student${outcome.created === 1 ? "" : "s"} imported.`);
+      void reloadStudentsInBackground("Couldn't refresh the roster after the import. Please reload the page.");
     }
     return outcome;
   }

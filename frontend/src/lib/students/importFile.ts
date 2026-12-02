@@ -10,7 +10,7 @@
 // would refuse for a missing or too-long value is skipped before any request.
 // The phone's format is left to the server.
 
-import type { ImportRow, NotSentRow, RowResult } from "@/lib/api/students";
+import type { ImportRow, RowResult } from "@/lib/api/students";
 import { parseCsv } from "@/lib/csv/parseCsv";
 
 export const IMPORT_FIELDS = ["firstName", "lastName", "grade", "guardianName", "guardianPhone"] as const;
@@ -32,7 +32,7 @@ export type SkippedRow = ImportRow & { errors: Partial<Record<ImportField, strin
 export interface ImportProblem {
   row: number;
   name: string;
-  kind: "rejected" | "skipped" | "notSent";
+  kind: "rejected" | "skipped";
   messages: string[];
 }
 
@@ -109,14 +109,12 @@ export function checkRowLimit(rows: readonly ImportRow[]): string | undefined {
 }
 
 // Every row that did not make it, sorted by row: the server's rejected rows
-// and the rows with no answer (both named from the rows that were sent), and
-// the rows the preview skipped. A field message is "<Label>: <message>", in
-// field order; a row with no answer keeps its message as it is.
+// (named from the rows that were sent) and the rows the preview skipped. A
+// field message is "<Label>: <message>", in field order.
 export function problemList(
   sent: readonly ImportRow[],
   results: readonly RowResult[],
   skipped: readonly SkippedRow[],
-  notSent: readonly NotSentRow[],
 ): ImportProblem[] {
   const sentByRow = new Map(sent.map((importRow) => [importRow.row, importRow]));
   const problems: ImportProblem[] = [];
@@ -126,9 +124,6 @@ export function problemList(
   }
   for (const skippedRow of skipped) {
     problems.push({ row: skippedRow.row, name: nameOf(skippedRow), kind: "skipped", messages: messagesOf(skippedRow.errors) });
-  }
-  for (const { row, message } of notSent) {
-    problems.push({ row, name: nameOf(sentByRow.get(row)), kind: "notSent", messages: [message] });
   }
   return problems.sort((a, b) => a.row - b.row);
 }
