@@ -1,16 +1,17 @@
 "use client";
 
-// The live control screen (SCRUM-274): today's runs IN_PROGRESS, with freshness, progress and ETA, polled
-// by useLivePolling. A run's "Reassign driver" button opens ReassignDriverPanel. Error handling keeps
-// showing the last good data whenever there is some (docs/contracts/runs.md, "a client never needs its own
-// clock" — the same spirit applies here: never block the screen on a refresh that merely failed).
+// The live control screen (SCRUM-274/SCRUM-301): today's runs NOT_STARTED or IN_PROGRESS, with freshness,
+// progress and ETA for the ones in progress, polled by useLivePolling. A run's "Reassign driver" button
+// opens ReassignDriverPanel. Error handling keeps showing the last good data whenever there is some
+// (docs/contracts/runs.md, "a client never needs its own clock" — the same spirit applies here: never
+// block the screen on a refresh that merely failed).
 
 import { useRef, useState } from "react";
 import { AnimatePresence, MotionConfig } from "framer-motion";
 import { Button } from "@/components/ui/Button";
 import type { RunSummary } from "@/lib/api/runs";
 import { colors, darkTheme, sizing, spacing } from "@/styles/tokens";
-import { activeRunViews, formatClockTime } from "./liveRuns";
+import { formatClockTime, liveRunViews } from "./liveRuns";
 import { ReassignDriverPanel } from "./ReassignDriverPanel";
 import { RunControlRow } from "./RunControlRow";
 import type { LivePollingError } from "./useLivePolling";
@@ -111,7 +112,7 @@ export default function LiveRunsPage() {
   }
 
   const hasData = polling.runsDay !== null;
-  const views = polling.runsDay ? activeRunViews(polling.runsDay.runs, polling.locations) : [];
+  const views = polling.runsDay ? liveRunViews(polling.runsDay.runs, polling.locations) : [];
   const lastUpdated = laterOf(polling.runsUpdatedAt, polling.locationsUpdatedAt);
   const updatedAt = { runs: polling.runsUpdatedAt, locations: polling.locationsUpdatedAt };
   // Every row's freshness, estimate and next stop are the last /runs/locations answer's. They stop being
@@ -138,14 +139,14 @@ export default function LiveRunsPage() {
             Live runs
           </h1>
           <p className="text-sm" style={{ color: darkTheme.text.secondary }}>
-            {polling.runsDay ? formatDate(polling.runsDay.date) : "Today's runs in progress."}
+            {polling.runsDay ? formatDate(polling.runsDay.date) : "Today's runs."}
             {lastUpdated && ` · Last updated ${formatClockTime(lastUpdated)}`}
           </p>
         </header>
 
         {/* Visually hidden: gives the run list its own heading under "Live runs" (h1), so each row's own
             heading (h3) isn't the first one after it. */}
-        <h2 className="sr-only">Runs in progress</h2>
+        <h2 className="sr-only">Today&apos;s runs</h2>
 
         {!hasData && !polling.error && (
           <p role="status" style={{ color: darkTheme.text.secondary }}>
@@ -185,7 +186,9 @@ export default function LiveRunsPage() {
               <p style={{ color: darkTheme.text.secondary }}>
                 {polling.runsDay.dayType === "HOLIDAY"
                   ? "School is closed today, so no runs are scheduled."
-                  : "No runs are in progress right now."}
+                  : polling.runsDay.runs.length > 0
+                    ? "All of today's runs have finished."
+                    : "No runs are waiting to start or in progress."}
               </p>
             ) : (
               <ul className="flex flex-col" style={{ gap: spacing.md, padding: 0, margin: 0 }}>

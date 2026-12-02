@@ -514,12 +514,17 @@ class TransportTotalsCriteriaTests extends RunCriteriaSupport {
 
 	// ---------------------------------------------------------------- who may ask
 
-	/** Contract: both endpoints are for the head of transportation. Admin gets 403 (no admin access, conflict C2). */
+	/**
+	 * Contract: the range read is the head's alone; the export is also open to the admin (SCRUM-277, read-only). Drivers
+	 * and parents get no file from either, and the admin still gets none from the range read.
+	 */
 	@Test
-	void onlyTheHeadOfTransportationMayAskAndNobodyElseGetsAFile() throws Exception {
+	void whoMayAskAndNobodyElseGetsAFile() throws Exception {
 		for (String path : List.of(TOTALS, EXPORT)) {
 			assertEquals(200, send(get(path).with(head())).getStatus(), path);
-			for (Role role : List.of(Role.ADMIN, Role.DRIVER, Role.PARENT)) {
+			List<Role> refused = path.equals(EXPORT) ? List.of(Role.DRIVER, Role.PARENT)
+					: List.of(Role.ADMIN, Role.DRIVER, Role.PARENT);
+			for (Role role : refused) {
 				MockHttpServletResponse response = send(get(path).with(as(role, UUID.randomUUID())));
 				assertEquals(403, response.getStatus(), role + " " + path);
 				assertNull(response.getHeader("Content-Disposition"), "no file for " + role);
@@ -529,5 +534,10 @@ class TransportTotalsCriteriaTests extends RunCriteriaSupport {
 			assertEquals("", signedOut.getContentAsString(), "401 has an empty body");
 			assertNull(signedOut.getHeader("Content-Disposition"));
 		}
+		MockHttpServletResponse admin = send(get(EXPORT).with(as(Role.ADMIN, UUID.randomUUID())));
+		assertEquals(200, admin.getStatus());
+		assertEquals(send(get(EXPORT).with(head())).getContentAsString(), admin.getContentAsString(),
+				"the admin of a school gets the head's file of that school");
+		assertTrue(admin.getHeader("Content-Disposition").startsWith("attachment"));
 	}
 }

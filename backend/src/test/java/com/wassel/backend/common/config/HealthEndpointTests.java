@@ -17,6 +17,7 @@ import java.util.UUID;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -54,6 +55,18 @@ class HealthEndpointTests {
 				.andExpect(jsonPath("$.status").value("UP"))
 				.andExpect(jsonPath("$.components").doesNotExist())
 				.andExpect(jsonPath("$.details").doesNotExist());
+	}
+
+	@Test
+	void healthAnswersAHeadRequestWithoutASession() throws Exception {
+		// Uptime monitors on a free plan check with HEAD; a 401 here is a false DOWN alert.
+		mockMvc.perform(head("/actuator/health")).andExpect(status().isOk());
+	}
+
+	@Test
+	void headOnOtherActuatorPathsStaysClosed() throws Exception {
+		mockMvc.perform(head("/actuator/env")).andExpect(status().isUnauthorized());
+		mockMvc.perform(head("/actuator/health/db")).andExpect(status().isUnauthorized());
 	}
 
 	@Test

@@ -1,11 +1,16 @@
 package com.wassel.backend.geocoding.service;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.wassel.backend.geocoding.config.NominatimProperties;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -68,6 +73,29 @@ class NominatimGeocoderTests {
 
 		assertTrue(geocoder.geocode("Hamra").isEmpty());
 		server.verify();
+	}
+
+	@Test
+	void aFailedCallIsLoggedWithoutTheAddressItLookedUp() {
+		MockRestServiceServer server = mockServer();
+		server.expect(requestTo("https://nominatim.test/search?q=12%20Secret%20Lane&format=json&limit=1"))
+				.andRespond(request -> {
+					throw new RestClientException("lookup of 12 Secret Lane failed");
+				});
+		Logger logger = (Logger) LoggerFactory.getLogger(NominatimGeocoder.class);
+		ListAppender<ILoggingEvent> events = new ListAppender<>();
+		events.start();
+		logger.addAppender(events);
+		try {
+			assertTrue(new NominatimGeocoder(builder, PROPERTIES).geocode("12 Secret Lane").isEmpty());
+
+			assertEquals(1, events.list.size());
+			// A client exception's message can quote what was asked, which is the address.
+			assertFalse(events.list.get(0).getFormattedMessage().contains("Secret"), events.list.get(0).getFormattedMessage());
+		}
+		finally {
+			logger.detachAppender(events);
+		}
 	}
 
 	@Test

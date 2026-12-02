@@ -22,12 +22,12 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * The head of transportation's transport totals and their export for a date range. The school is always taken from the
- * authenticated user, never from the request.
+ * The head of transportation's transport totals and their export for a date range; the export is also open to the admin.
+ * The school is always taken from the authenticated user, never from the request. The role is on each method, not the
+ * class, so a new endpoint here has none until it says so.
  */
 @RestController
 @RequestMapping("/api/head-of-transport/transport-totals")
-@PreAuthorize("hasRole('HEAD_OF_TRANSPORT')")
 @RequiredArgsConstructor
 public class HeadOfTransportReportController {
 
@@ -36,13 +36,16 @@ public class HeadOfTransportReportController {
 	private final ReportService reportService;
 
 	@GetMapping
+	@PreAuthorize("hasRole('HEAD_OF_TRANSPORT')")
 	public TransportTotalsResponse totals(@AuthenticationPrincipal User headOfTransport,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
 		return reportService.totals(schoolIdOf(headOfTransport), from, to);
 	}
 
+	/** The only read here the admin may also call (SCRUM-277); the range read above stays the head's. */
 	@GetMapping("/export")
+	@PreAuthorize("hasAnyRole('HEAD_OF_TRANSPORT', 'ADMIN')")
 	public ResponseEntity<String> export(@AuthenticationPrincipal User headOfTransport,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -56,7 +59,7 @@ public class HeadOfTransportReportController {
 
 	private static UUID schoolIdOf(User headOfTransport) {
 		if (headOfTransport == null) {
-			throw new AccessDeniedException("No authenticated head of transportation");
+			throw new AccessDeniedException("No authenticated user");
 		}
 		return headOfTransport.getSchoolId();
 	}

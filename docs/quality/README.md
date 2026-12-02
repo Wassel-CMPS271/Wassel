@@ -40,3 +40,5 @@ Add one row a day from the CI run on `develop` (Summary page), and the floor in 
 |---|---|---|---|
 | 2026-11-22 | 96.72% | 88.58% | Day 1 reading, measured locally on `develop` (`dec60bc`) before the floor was added |
 | 2026-12-01 | 96.75% | 92.73% | CI run [46591794939](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46591794939) on `develop` (`9b473fe`); floors 94.7% and 86.6% (SCRUM-303) |
+
+The logging and monitoring demo script for the final presentation is [demo-logging-checklist.md](demo-logging-checklist.md).

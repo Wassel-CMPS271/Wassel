@@ -247,8 +247,8 @@ The backend and its PostgreSQL database run on [Railway](https://railway.com), i
 - **How it deploys:** the Railway service builds `backend/Dockerfile` (root directory `/backend`) from the connected branch on every push to it. It follows `develop` while Sprint 2 is in progress and switches to `main` at the release, because `main` is still the Sprint 1 code. Change the branch under the service's Settings, "Branch connected to production".
 - **Never edit a migration that has reached `develop`.** Every migration merged to `develop` is applied to the hosted database for good, and Flyway checks each one's checksum at startup. Editing or renumbering one that already ran there (say, amending `V12__x.sql`) makes the service crash-loop on every deploy; add a new `V<n>` file instead. Before switching the branch to `main` at the release, decide what happens to the database: either reset it, or switch only once `main` has caught up with `develop`, because older code must not run against a newer schema.
 - **Profile:** the hosted backend deliberately runs the default Spring profile (`SPRING_PROFILES_ACTIVE` is not set), while the local staging stack runs `staging`. `application-staging.yml` is empty today, so nothing differs. If staging-only settings are ever added there, copy any the hosted backend also needs into Railway variables.
-- **Health check:** the backend answers `GET /actuator/health` without a sign-in: 200 with `"status":"UP"` in the body, or 503 `DOWN` if the database is lost. Set it as the service's healthcheck under Settings, "Healthcheck Path" (`/actuator/health`), so Railway only switches to a new deployment once it is healthy and restarts one that is not. An external monitor checks it every 5 minutes, see [Uptime monitoring](#uptime-monitoring). It says nothing else (no versions, no database name).
-- **Logs:** open the service in Railway, then Deployments, then "View logs". The Grafana setup under [Logs](#logs) only covers the local staging stack, so look here first when something fails on the hosted backend.
+- **Health check:** the backend answers `GET` (and `HEAD`) `/actuator/health` without a sign-in: 200 with `"status":"UP"` in the body, or 503 `DOWN` if the database is lost. Set it as the service's healthcheck under Settings, "Healthcheck Path" (`/actuator/health`), so Railway only switches to a new deployment once it is healthy and restarts one that is not. An external monitor checks it every 5 minutes, see [Uptime monitoring](#uptime-monitoring). It says nothing else (no versions, no database name).
+- **Logs:** see [Logs, hosted (Railway)](#hosted-railway). The Grafana setup under [Logs](#logs) only covers the local staging stack, so look in Railway first when something fails on the hosted backend.
 - **Outbound email needs Railway's Pro plan.** Every sign-in emails a code through Gmail SMTP, and Railway only allows outbound SMTP on the Pro plan and above (see [Railway's networking docs](https://docs.railway.com/networking/outbound-networking)). On the Free, Trial or Hobby plans the connection times out after 5 seconds and sign-in, including the admin's, answers 500 and stays unusable. The `401` from `/api/auth/me` does not send email, so it can't show this problem; only a real sign-in does. After upgrading, redeploy the service so SMTP opens.
 - **Database:** a Railway PostgreSQL service in the same project. The backend reads it through variable references, so no database password is stored in git or typed anywhere. Flyway builds the schema on the first start.
 - **Settings live on Railway, never in git** (service "Wassel", Variables tab):
@@ -344,17 +344,36 @@ An external monitor (SCRUM-291) checks the live site from outside, so we hear ab
 
 ## Logs
 
+Every request has an ID (SCRUM-305). The backend answers with it in the `X-Request-Id` header, puts it on every log line written for that request, and writes one INFO line per request when it is done. To find what happened to one request, take the ID from the response header and search for it.
+
+- **The ID:** send your own `X-Request-Id` (8 to 64 characters: letters, digits, `.`, `_`, `-`) and it is kept, for example `curl -i -H "X-Request-Id: demo-signin-$(date +%H%M%S)" ...`. Anything else (missing, too short or long, with a space or a line break, sent twice) is replaced by a new UUID. A kept ID is the client's word: it is **not unique**, so send a fresh one each time (a repeated ID returns the lines of every request that used it), and treat an ID you did not generate as untrusted. A request that Tomcat itself rejects before the app runs (a header over its size limit, a raw line break in a header) has no ID and no line. The browser can read the header from the app (same site) and, in local development, across origins.
+- **Log fields** (JSON, ECS, so they are nested): `http.request.id`, `http.response.status_code` (on the request line), `user.id` and `user.roles` (only when signed in: an id and a role, never an email), `log.level`, `log.logger`, `message`.
+- **The request line:** `<METHOD> <path> <status> <ms>ms`, for example `POST /api/auth/login 401 23ms`. It never holds the query string, a header, a cookie or a body; the path is written as the client sent it, so a mistyped URL that contains an email would appear. `/actuator/health` and the rest of `/actuator` have an ID but no line (the uptime monitor calls it all day).
+- **Severity:** **ERROR** is an unexpected failure, with a stack trace. **WARN** is a request the client got wrong (validation, conflicts, not found, forbidden, a wrong password), logged without a stack trace. An exception that escapes every handler (for example the database is down while the session is read) is logged at ERROR with the ID, and Tomcat then writes its own ERROR for it **without** the ID: find it by time, next to the INFO `500` line.
+
+### Hosted (Railway)
+
+Production logs live in Railway only. Open the service, then Deployments (or Observability), then the logs. Railway's docs: https://docs.railway.com/observability/logs.
+
+- Search one request: `@http.request.id:<id>`. It finds the request line and any WARN or ERROR written for it. Railway reads the nested JSON fields as dotted names; this was checked against the live production logs with the fields they already have (`@service.name:wassel-backend` and `@log.level:INFO` match, a wrong value matches nothing). `http.request.id` only exists after this change is deployed, so **confirm that exact search once after the redeploy**.
+- Errors: `@log.level:ERROR` (or `@level:error`, Railway's own lower-case copy of the level). Rejected requests: `@log.level:WARN` (or `@level:warn`).
+- Server errors by status: `@http.response.status_code:500`. One person's requests: `@user.id:<uuid>`.
+- Railway has its own HTTP logs and its own `X-Railway-Request-Id`; they are separate from ours, so use the `X-Request-Id` the backend returns.
+- Limits (from Railway's docs): at most 500 log lines per second per replica on every plan, extra lines are dropped. Retention: Free 3 days, Trial 7, Hobby 7, Pro 30, Enterprise up to 90. **Which plan the project is on is not readable from outside: check the Billing page** (the outbound email needs Pro, see above).
+- Volume: a request line is about 480 bytes. Normal use (polling every 10 to 30 seconds) is far below the per-second limit; a load test can burst past it and lose lines, so do not rely on the logs to count a load test's requests.
+- Loki and Grafana below are the local staging stack only; production logs live in Railway.
+
+### Staging (Loki and Grafana)
+
 The staging stack collects every container's logs into one place (Loki), searchable in Grafana.
 
 - **Grafana:** http://localhost:3001. Log in as `admin` with `GRAFANA_ADMIN_PASSWORD` from `.env.staging`. Open **Explore**, pick the **Loki** data source, and query.
-- **Backend logs are JSON** (ECS), one object per line, with the severity in `log.level`.
 - **Example queries:**
   - All backend logs: `{service="backend"}`
   - Errors only: `{service="backend"} | json | log_level="ERROR"`
   - Rejected requests: `{service="backend"} | json | log_level="WARN"`
+  - One request: `{service="backend"} | json | http_request_id="<id>"`
 - Logs are kept for 14 days. Config lives in `ops/` (`loki`, `promtail`, `grafana`).
-
-Severity: **ERROR** is an unexpected failure, with a stack trace. **WARN** is a request the client got wrong (validation, conflicts, not found, forbidden), logged without a stack trace.
 
 ## Continuous Integration
 

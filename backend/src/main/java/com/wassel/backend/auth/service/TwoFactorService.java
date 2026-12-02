@@ -11,6 +11,7 @@ import com.wassel.backend.monitoring.service.OperationalMetrics;
 import com.wassel.backend.users.entity.User;
 import com.wassel.backend.users.service.UserService;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -95,8 +96,9 @@ public class TwoFactorService {
 			}
 			catch (DataIntegrityViolationException ex) {
 				// Parallel logins for one user: the unique user_id is the backstop for the cooldown check above.
-				// Logged with its cause so any other constraint failure can't hide behind "wait a minute".
-				log.warn("Login code for user {} not stored: {}", user.getId(), ex.getMostSpecificCause().getMessage());
+				// Logged with the constraint's name so any other constraint failure can't hide behind "wait a minute"
+				// (the database's own message quotes the row's values, so it is not logged).
+				log.warn("Login code for user {} not stored: constraint {}", user.getId(), constraintOf(ex));
 				throw new CodeCooldownException();
 			}
 			// After the flush, so a request that lost the race above takes no slot and sends nothing.
@@ -202,6 +204,12 @@ public class TwoFactorService {
 				.filter(candidate -> candidate.getUsedAt() == null && candidate.getAttempts() < MAX_ATTEMPTS
 						&& candidate.getCreatedAt().isAfter(now.minus(PENDING_LIFETIME)))
 				.orElseThrow(LoginExpiredException::new);
+	}
+
+	/** The violated constraint's name, or "unknown": enough to tell the cooldown race from any other failure. */
+	static String constraintOf(DataIntegrityViolationException ex) {
+		return ex.getCause() instanceof ConstraintViolationException violation && violation.getConstraintName() != null
+				? violation.getConstraintName() : "unknown";
 	}
 
 	private static String newCode() {

@@ -76,6 +76,8 @@ class RoleAccessMatrixTests {
 		ANY_SIGNED_IN(EnumSet.of(Caller.ADMIN, Caller.HEAD_OF_TRANSPORT, Caller.DRIVER, Caller.PARENT)),
 		ADMIN_ONLY(EnumSet.of(Caller.ADMIN)),
 		HEAD_OF_TRANSPORT_ONLY(EnumSet.of(Caller.HEAD_OF_TRANSPORT)),
+		/** The head's own reads that the admin may also call, read-only (SCRUM-277). */
+		HEAD_OF_TRANSPORT_AND_ADMIN(EnumSet.of(Caller.HEAD_OF_TRANSPORT, Caller.ADMIN)),
 		DRIVER_ONLY(EnumSet.of(Caller.DRIVER)),
 		PARENT_ONLY(EnumSet.of(Caller.PARENT));
 
@@ -183,8 +185,8 @@ class RoleAccessMatrixTests {
 
 		// attendance history and audit (SCRUM-265)
 		TABLE.put("GET /api/parent/children/{studentId}/attendance", Access.PARENT_ONLY);
-		TABLE.put("GET /api/head-of-transport/attendance", Access.HEAD_OF_TRANSPORT_ONLY);
-		TABLE.put("GET /api/head-of-transport/attendance/audit", Access.HEAD_OF_TRANSPORT_ONLY);
+		TABLE.put("GET /api/head-of-transport/attendance", Access.HEAD_OF_TRANSPORT_AND_ADMIN);
+		TABLE.put("GET /api/head-of-transport/attendance/audit", Access.HEAD_OF_TRANSPORT_AND_ADMIN);
 
 		// address requests (SCRUM-269)
 		TABLE.put("POST /api/parent/children/{studentId}/address-requests", Access.PARENT_ONLY);
@@ -203,7 +205,7 @@ class RoleAccessMatrixTests {
 		TABLE.put("PUT /api/parent/notification-preferences", Access.PARENT_ONLY);
 		// transport totals (SCRUM-271)
 		TABLE.put("GET /api/head-of-transport/transport-totals", Access.HEAD_OF_TRANSPORT_ONLY);
-		TABLE.put("GET /api/head-of-transport/transport-totals/export", Access.HEAD_OF_TRANSPORT_ONLY);
+		TABLE.put("GET /api/head-of-transport/transport-totals/export", Access.HEAD_OF_TRANSPORT_AND_ADMIN);
 	}
 
 	// Path variables are all ids, so one UUID fits every {name}; the service then answers 404 or 400.
