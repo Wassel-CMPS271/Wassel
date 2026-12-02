@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import sample from "../../../../../../docs/contracts/samples/admin-transport-overview/overview.json";
 import future from "../../../../../../docs/contracts/samples/admin-transport-overview/overview-future-date.json";
@@ -148,7 +148,7 @@ describe("choosing the day", () => {
     render(<TransportPage />);
 
     const day = await screen.findByLabelText("Day");
-    expect(day).toHaveAttribute("max", "2026-11-02");
+    await waitFor(() => expect(day).toHaveAttribute("max", "2026-11-02"));
     expect(day).toHaveValue("2026-11-02");
   });
 
@@ -235,7 +235,7 @@ describe("choosing the day", () => {
     await screen.findByRole("table");
     const day = screen.getByLabelText("Day");
     expect(day).toHaveAttribute("min", "2020-01-01");
-    expect(day).toHaveAttribute("max", "2026-11-02");
+    await waitFor(() => expect(day).toHaveAttribute("max", "2026-11-02"));
   });
 
   it("goes to today when the Today button is pressed on today, and asks the server again", async () => {

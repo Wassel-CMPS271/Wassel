@@ -1,0 +1,343 @@
+{
+  "checkedOn": "2026-11-29",
+  "timezone": "Asia/Beirut",
+  "repository": "Wassel-CMPS271/Wassel",
+  "verificationBranch": "test/SCRUM-295-independent-s5-checks",
+  "verificationHeadBeforeReview": "1cd3766d657f3315e5a451fd406c337d7234907b",
+  "develop": "f29b72ec69b4c22389c7a3b9b2d77d06a426f757",
+  "reviewedPr": {
+    "number": 193,
+    "head": "09ad5c7cf2446a4760d8c7ee3ed363fe634a8994",
+    "author": "valgyrie",
+    "draft": false,
+    "merged": false,
+    "base": "develop",
+    "mergeable": true,
+    "changedFiles": [
+      {
+        "path": "README.md",
+        "additions": 18,
+        "deletions": 3
+      }
+    ],
+    "formalReviewCount": 0,
+    "unresolvedThreads": 0,
+    "checks": [
+      {
+        "name": "parent-independent-acceptance",
+        "status": "completed",
+        "result": "skipped"
+      },
+      {
+        "name": "Vercel Preview Comments",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "name": "auth-e2e",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "name": "backend-build",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "name": "routing-e2e (failure-probe)",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "name": "routing-e2e (cleanup-probe)",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "name": "routing-e2e (success)",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "name": "frontend-build",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "name": "absences-e2e",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "name": "parent-tracking-e2e",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "name": "parent-inbox-e2e",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "name": "parent-driver-ui-e2e",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "name": "backend-build",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "name": "routing-e2e (cleanup-probe)",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "name": "routing-e2e (success)",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "name": "absences-e2e",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "name": "routing-e2e (failure-probe)",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "name": "frontend-build",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "name": "auth-e2e",
+        "status": "completed",
+        "result": "success"
+      }
+    ],
+    "checksSummary": {
+      "skipped": 1,
+      "success": 18
+    }
+  },
+  "bugReport": {
+    "pr": 187,
+    "commentId": 7246906159,
+    "url": "https://github.com/Wassel-CMPS271/Wassel/pull/187#issuecomment-7246906159",
+    "author": "wassimfawaz45",
+    "mentions": "MoustafaHashem-tech",
+    "readBackVerified": true,
+    "case": "aLookalikePrefixIsNotAnActuatorEndpointAndMustBeCounted",
+    "expectedDelta": 1,
+    "observedDelta": 0,
+    "ciRun": 46143972930,
+    "ciJob": 140975852098,
+    "tests": {
+      "total": 17,
+      "passed": 16,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0
+    },
+    "sourceUnchangedOnDevelop": true
+  },
+  "officialIntervalCheck": {
+    "url": "https://uptimerobot.com/pricing/",
+    "checkedOn": "2026-11-29",
+    "freePlanIntervalSeconds": 300,
+    "claim": "Published free-plan interval verified; actual account/monitor settings not visible."
+  },
+  "publicReads": {
+    "scope": "Five bounded read-only public GETs; no sign-ins, load, alerts or outage induced",
+    "results": [
+      {
+        "kind": "status-page",
+        "url": "https://stats.uptimerobot.com/0oDCmNKnPa",
+        "checkedAtUtc": "2026-11-28T22:42:46.929760+00:00",
+        "status": 200,
+        "contentType": "text/html; charset=utf-8",
+        "bytesRead": 29826,
+        "elapsedMs": 1672,
+        "checkedAtBeirut": "2026-11-29T00:42:46.929760+02:00"
+      },
+      {
+        "kind": "monitors",
+        "url": "https://stats.uptimerobot.com/api/getMonitorList/0oDCmNKnPa",
+        "checkedAtUtc": "2026-11-28T22:42:46.932324+00:00",
+        "status": 200,
+        "contentType": "application/json",
+        "bytesRead": 28092,
+        "elapsedMs": 1516,
+        "checkedAtBeirut": "2026-11-29T00:42:46.932324+02:00"
+      },
+      {
+        "kind": "events",
+        "url": "https://stats.uptimerobot.com/api/getEventFeed/0oDCmNKnPa",
+        "checkedAtUtc": "2026-11-28T22:42:46.938262+00:00",
+        "status": 200,
+        "contentType": "application/json",
+        "bytesRead": 134,
+        "elapsedMs": 1073,
+        "checkedAtBeirut": "2026-11-29T00:42:46.938262+02:00"
+      },
+      {
+        "kind": "health",
+        "url": "https://wassel-production-a0724bec.up.railway.app/actuator/health",
+        "checkedAtUtc": "2026-11-28T22:42:46.940547+00:00",
+        "status": 200,
+        "contentType": "application/vnd.spring-boot.actuator.v3+json",
+        "bytesRead": 49,
+        "body": {
+          "groups": [
+            "liveness",
+            "readiness"
+          ],
+          "status": "UP"
+        },
+        "strictStatusOnly": false,
+        "componentDetailsPresent": false,
+        "elapsedMs": 976,
+        "checkedAtBeirut": "2026-11-29T00:42:46.940547+02:00"
+      },
+      {
+        "kind": "frontend",
+        "url": "https://wassel-sooty.vercel.app",
+        "checkedAtUtc": "2026-11-28T22:42:46.942121+00:00",
+        "status": 200,
+        "contentType": "text/html; charset=utf-8",
+        "bytesRead": 57450,
+        "elapsedMs": 1499,
+        "checkedAtBeirut": "2026-11-29T00:42:46.942121+02:00"
+      }
+    ]
+  },
+  "monitors": [
+    {
+      "id": 804836042,
+      "name": "wassel-production-a0724bec.up.railway.app",
+      "status": "success",
+      "type": "HTTP(s)",
+      "exactTargetUrl": null,
+      "createdAtAsPublished": "2026-11-28 04:29:40",
+      "creationTimezone": "not specified in feed",
+      "lastDowntime": null,
+      "publishedRatio": "100.000"
+    },
+    {
+      "id": 804836043,
+      "name": "wassel-sooty.vercel.app",
+      "status": "success",
+      "type": "HTTP(s)",
+      "exactTargetUrl": null,
+      "createdAtAsPublished": "2026-11-28 04:30:30",
+      "creationTimezone": "not specified in feed",
+      "lastDowntime": null,
+      "publishedRatio": "100.000"
+    }
+  ],
+  "incidentFeed": {
+    "url": "https://stats.uptimerobot.com/api/getEventFeed/0oDCmNKnPa",
+    "count": 0,
+    "queryRange": {
+      "from": "2026-10-29T22:42:48.915656Z",
+      "to": "2026-11-28T22:42:48.915695Z"
+    },
+    "fullQueryWindowWasMonitored": false
+  },
+  "requirements": [
+    {
+      "criterion": "External backend-health and frontend monitoring",
+      "status": "partly verified",
+      "evidence": "Two real successful HTTP(s) monitor listings and both endpoints returned 200; exact target URLs hidden by public feed."
+    },
+    {
+      "criterion": "Finest free-plan interval",
+      "status": "plan verified, account setting unverified",
+      "evidence": "Official pricing says 5 minutes; the public monitor feed does not expose interval."
+    },
+    {
+      "criterion": "Alerts reach the team",
+      "status": "unverified",
+      "evidence": "PR documents owner email and Discord, but Jira/PR have no delivered down/up receipts or redacted active contact settings."
+    },
+    {
+      "criterion": "README monitor link",
+      "status": "present in unmerged PR",
+      "evidence": "PR 193 adds working status-page link and updated service URLs; accepted develop still lacks that section."
+    },
+    {
+      "criterion": "Started when hosting settled / honest coverage window",
+      "status": "not established",
+      "evidence": "Monitor creation timestamps are 28 November; no earlier monitor history or hosting-settled date supplied. Displayed 30/90-day ratios do not prove that full duration was observed."
+    },
+    {
+      "criterion": "Planned deploy counted as downtime",
+      "status": "documented, not demonstrated",
+      "evidence": "No-pause policy is written; public incident feed is empty and no provider duration/maintenance-setting evidence is supplied."
+    },
+    {
+      "criterion": "SCRUM-295 disposable outage, alert and recovery",
+      "status": "blocked on owner evidence",
+      "evidence": "No monitored disposable target, delivered alert receipt or provider-counted outage/recovery was made available. No outage was induced."
+    }
+  ],
+  "healthShape": {
+    "strictStatusOnlyVerified": false,
+    "actualKeys": [
+      "groups",
+      "status"
+    ],
+    "actualStatus": "UP",
+    "componentOrDatabaseDetailsObserved": false,
+    "verdict": "Existing contract/documentation discrepancy, not a new privacy leak introduced by PR 193. Keep original expectations until owner resolution."
+  },
+  "limitations": {
+    "actualTargetAndCadenceVerified": false,
+    "alertDeliveryVerified": false,
+    "externalOutageRecoveryVerified": false,
+    "retrospectiveUptimeClaimed": false,
+    "publicServiceStopped": false,
+    "loadTestsRepeated": false,
+    "newFunctionalSuiteExecutedManually": false
+  },
+  "existingCiOnVerificationHead": {
+    "source": "1cd3766d657f3315e5a451fd406c337d7234907b",
+    "normalPush": {
+      "runId": 46143972921,
+      "result": "success"
+    },
+    "normalPullRequest": {
+      "runId": 46143977238,
+      "result": "success"
+    },
+    "verifierControls": {
+      "runId": 46143972980,
+      "result": "success",
+      "passed": 93
+    },
+    "metrics": {
+      "runId": 46143972930,
+      "jobId": 140975852098,
+      "result": "failure",
+      "total": 17,
+      "passed": 16,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0
+    },
+    "scope": "Existing executed results re-read; no fresh manual regression or load run."
+  },
+  "safety": {
+    "teammateProductionCodeChanged": false,
+    "teammateBranchesChanged": false,
+    "jiraStatusesChanged": false,
+    "formalReviewSubmitted": false,
+    "prMerged": false,
+    "verificationPrRemainsDraft": true
+  },
+  "verdict": "PR 193 README changes and external listings are verified; monitoring acceptance sign-off remains blocked by configuration, alert delivery and controlled downtime evidence. PR 183 remains Draft."
+}

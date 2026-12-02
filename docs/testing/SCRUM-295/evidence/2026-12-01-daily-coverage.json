@@ -1,0 +1,205 @@
+{
+  "date": "2026-12-01",
+  "timezone": "Asia/Beirut",
+  "selection": "Latest successful develop push CI per observed local calendar day; full history pages1-3 inspected",
+  "missing": [
+    {
+      "date": "2026-11-27",
+      "reason": "No develop push CI was present on this date; no measurement invented or backdated."
+    }
+  ],
+  "readings": [
+    {
+      "date": "2026-11-23",
+      "run": 45239996621,
+      "sha": "c23bbea0caac2438631e29060199317c5477affc",
+      "id": 14851112225,
+      "kind": "backend-coverage",
+      "digest": "sha256:83ab97b40028fac04815e653ac008f0259c75abcb611b6e9841111b638212028",
+      "covered": 3330,
+      "total": 3443,
+      "percent": 96.71797850711589,
+      "verified": true
+    },
+    {
+      "date": "2026-11-23",
+      "run": 45239996621,
+      "sha": "c23bbea0caac2438631e29060199317c5477affc",
+      "id": 14849234777,
+      "kind": "frontend-coverage",
+      "digest": "sha256:4bbb146f5c9f99b9c174a013e4ea962210798b3bacf2fc6a50853d6a0c757db2",
+      "covered": 4438,
+      "total": 4926,
+      "percent": 90.0933820544052,
+      "verified": true
+    },
+    {
+      "date": "2026-11-24",
+      "run": 45356962286,
+      "sha": "35600e52b0c23c20f7c0b5b7734b471f1eea0d27",
+      "id": 14903675119,
+      "kind": "backend-coverage",
+      "digest": "sha256:f84c62ec6fcb73971263d6ab8ead07c9f7c4e198e772ed6541ad7e44f75df1c5",
+      "covered": 3672,
+      "total": 3796,
+      "percent": 96.73340358271865,
+      "verified": true
+    },
+    {
+      "date": "2026-11-24",
+      "run": 45356962286,
+      "sha": "35600e52b0c23c20f7c0b5b7734b471f1eea0d27",
+      "id": 14902367846,
+      "kind": "frontend-coverage",
+      "digest": "sha256:56153fc9a6e5f53b2119cbde9276a523efb2bf58c06ad7c4995cd936e0c05a5f",
+      "covered": 4663,
+      "total": 5067,
+      "percent": 92.02684033945135,
+      "verified": true
+    },
+    {
+      "date": "2026-11-25",
+      "run": 45558021470,
+      "sha": "e762cad7df45613e774b69fd931cc100cfad919d",
+      "id": 14996742093,
+      "kind": "backend-coverage",
+      "digest": "sha256:e521708daa1a1655f65398a996ecaf30d03f147a624a4194fa39df906fb45524",
+      "covered": 3672,
+      "total": 3796,
+      "percent": 96.73340358271865,
+      "verified": true
+    },
+    {
+      "date": "2026-11-25",
+      "run": 45558021470,
+      "sha": "e762cad7df45613e774b69fd931cc100cfad919d",
+      "id": 14995529915,
+      "kind": "frontend-coverage",
+      "digest": "sha256:ec433e3b6d6fa837737e7bc8efc350b238869df40a5f01666e48a93fa3c5a18b",
+      "covered": 4663,
+      "total": 5067,
+      "percent": 92.02684033945135,
+      "verified": true
+    },
+    {
+      "date": "2026-11-26",
+      "run": 45764500526,
+      "sha": "6d20edfa0ac82aad86a2eb2e43a26ef7d9c4a383",
+      "id": 15091746380,
+      "kind": "backend-coverage",
+      "digest": "sha256:9313566b7a3bfc153ee74dd30ad346c118269117d0f14772bb886e3e945889d8",
+      "covered": 3672,
+      "total": 3796,
+      "percent": 96.73340358271865,
+      "verified": true
+    },
+    {
+      "date": "2026-11-26",
+      "run": 45764500526,
+      "sha": "6d20edfa0ac82aad86a2eb2e43a26ef7d9c4a383",
+      "id": 15090719390,
+      "kind": "frontend-coverage",
+      "digest": "sha256:9a361f72e4c4065503da8fad1baa3042eeffc133ae2f1ca1cc7e543251b11393",
+      "covered": 4663,
+      "total": 5067,
+      "percent": 92.02684033945135,
+      "verified": true
+    },
+    {
+      "date": "2026-11-28",
+      "run": 46134735375,
+      "sha": "f29b72ec69b4c22389c7a3b9b2d77d06a426f757",
+      "id": 15258933713,
+      "kind": "backend-coverage",
+      "digest": "sha256:593ece61c7e33d765fcc6aa4627a4aed3a4a5b3ec6c2fb76d2b1496212d0b74d",
+      "covered": 3670,
+      "total": 3796,
+      "percent": 96.68071654373024,
+      "verified": true
+    },
+    {
+      "date": "2026-11-28",
+      "run": 46134735375,
+      "sha": "f29b72ec69b4c22389c7a3b9b2d77d06a426f757",
+      "id": 15259366231,
+      "kind": "frontend-coverage",
+      "digest": "sha256:ce97970831b252445e014f21e449a2efce1247b1068d6af1fa86a0f0ba17ab18",
+      "covered": 4663,
+      "total": 5067,
+      "percent": 92.02684033945135,
+      "verified": true
+    },
+    {
+      "date": "2026-11-29",
+      "run": 46307360123,
+      "sha": "5ff02a492560485ec808cf03261db9020d9bf7d2",
+      "id": 15328721583,
+      "kind": "backend-coverage",
+      "digest": "sha256:3115fccf6a8441947e45e1d1e46284e545dc83a845253b0fc7b707a47f43c6c9",
+      "covered": 3680,
+      "total": 3805,
+      "percent": 96.71484888304862,
+      "verified": true
+    },
+    {
+      "date": "2026-11-29",
+      "run": 46307360123,
+      "sha": "5ff02a492560485ec808cf03261db9020d9bf7d2",
+      "id": 15327993980,
+      "kind": "frontend-coverage",
+      "digest": "sha256:14987c21de696c54731a3dbdad53ac0ed1f425c76ed21e6e0288d5f025db10e5",
+      "covered": 4663,
+      "total": 5067,
+      "percent": 92.02684033945135,
+      "verified": true
+    },
+    {
+      "date": "2026-11-30",
+      "run": 46419649208,
+      "sha": "adab091ba6785ee89e838721f2eea1718a08d1ef",
+      "id": 15378249416,
+      "kind": "backend-coverage",
+      "digest": "sha256:fff9cb317ab39a21f1f869d5e3355a5524b67a33a810578896027fdfbcaf006a",
+      "covered": 3749,
+      "total": 3874,
+      "percent": 96.7733608673206,
+      "verified": true
+    },
+    {
+      "date": "2026-11-30",
+      "run": 46419649208,
+      "sha": "adab091ba6785ee89e838721f2eea1718a08d1ef",
+      "id": 15377679813,
+      "kind": "frontend-coverage",
+      "digest": "sha256:b6e39f299fb5784b89e9b20ed784a70ab79e9c7e489a5777e9c871715fc136a2",
+      "covered": 4906,
+      "total": 5297,
+      "percent": 92.61846328110252,
+      "verified": true
+    },
+    {
+      "date": "2026-12-01",
+      "run": 46599864242,
+      "sha": "8b2ce62e8ee407983a7216573c516c182bcfdab0",
+      "id": 15463472073,
+      "kind": "backend-coverage",
+      "digest": "sha256:ad952ed3b6ccd0857423ece7a125d229becf01c96821b2d016ad0b98fa16fe57",
+      "covered": 3805,
+      "total": 3934,
+      "percent": 96.72089476359939,
+      "verified": true
+    },
+    {
+      "date": "2026-12-01",
+      "run": 46599864242,
+      "sha": "8b2ce62e8ee407983a7216573c516c182bcfdab0",
+      "id": 15463028373,
+      "kind": "frontend-coverage",
+      "digest": "sha256:17591dc5ff71b52df39b52850642cd96a7a08734a424567e9c15cb0058f419d3",
+      "covered": 4992,
+      "total": 5383,
+      "percent": 92.73639234627531,
+      "verified": true
+    }
+  ]
+}
