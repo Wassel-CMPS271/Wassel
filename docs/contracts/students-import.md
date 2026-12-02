@@ -1,6 +1,6 @@
 # Students import contract (SCRUM-59)
 
-**Status: implemented by SCRUM-300** (see [Decisions](#decisions-backend-owner-scrum-300)). Until the frontend switches to it, the CSV import screen still calls the single create (`POST /api/head-of-transport/students`) once per row.
+**Status: implemented by SCRUM-300** (see [Decisions](#decisions-backend-owner-scrum-300)). The CSV import screen calls it, in one request (`importStudents` in `frontend/src/lib/api/students.ts`).
 
 The head of transportation imports many students from a file in one request and gets a result for every row. Build against this page, not against each other's code. One school.
 
@@ -168,7 +168,6 @@ The request succeeds (200) and only that row is `rejected`, with these `errors`:
 - A 400 shows its `errors.students` message and leaves the preview as it was.
 - A 401, 403 or 500 follows the general rule of `frontend/CLAUDE.md` ("API calls"): forms say "Something went wrong. Please try again." for anything they don't handle by status. The screen handles none of these three by status.
 - **A network failure or a timeout may or may not have created the rows**: the server may have saved them and only the answer was lost. The same is true of a 500 until open question 3 is settled. Sending the file again is still safe, because of the duplicate rule: nothing is created twice. But rows saved by the lost attempt then come back as "already exists", so after such a retry the screen must say that rows marked "already in the roster" may have been added by the attempt that failed.
-- Until this endpoint is merged the screen keeps calling single create once per row; the frontend's API rules allow no sample client for it. That interim `importStudents` differs from this contract in two ways, so "only this function changes" holds for its signature and not for its texts: (a) a duplicate in the roster shows `A student with this name and guardian phone already exists.` (single create's 409 text) instead of the long message with the names and phone above; (b) it runs its own in-file duplicate check on every row with no empty field, using `toLowerCase()`, where the server compares valid rows only and with the roster's comparison. Any test or screen text that pins the interim messages must be updated when the bulk call replaces it.
 
 ## Known limits
 

@@ -4,7 +4,7 @@
 // provides a matching endpoint (see SCRUM-227 for address editing).
 
 import { request } from "./client";
-import { ApiError, ApiValidationError } from "./errors";
+import { MAX_IMPORT_ROWS } from "@/lib/students/importFile";
 
 // docs/contracts/roster.md: "inactive" means archived (it kept its name), and
 // only an active student can be on a route.
@@ -54,17 +54,6 @@ export interface ImportResult {
   created: number;
   rejected: number;
   results: RowResult[];
-}
-
-// A row with no answer, because the import stopped before or at it.
-export interface NotSentRow {
-  row: number;
-  message: string;
-}
-
-export interface StudentImport {
-  result: ImportResult;
-  notSent: NotSentRow[];
 }
 
 export interface StudentFilters {
@@ -168,56 +157,39 @@ export async function addStudentWithAddress(
   }
 }
 
-// The bulk endpoint of docs/contracts/students-import.md does not exist yet
-// (SCRUM-300), so each row is still one POST to single create, one after
-// another; `row` is never sent. The answer is shaped like the contract's
-// ImportResult, so switching to the bulk call changes this function only.
-//
-// A repeat of an earlier row (same names in any letter case, same phone) is
-// rejected without being sent, naming the first row's line, as the contract's
-// in-request duplicate rule does. A failure with no answer for the row (no
-// connection, 401, 403, 5xx) stops the import: that row and every later one go
-// into `notSent`, and the rows already answered stay in `result`.
-export async function importStudents(rows: ImportRow[]): Promise<StudentImport> {
-  const results: RowResult[] = [];
-  const notSent: NotSentRow[] = [];
-  const firstRowOf = new Map<string, number>();
-  let stoppedAt: number | undefined;
-
-  for (const importRow of rows) {
-    const { row } = importRow;
-    if (stoppedAt !== undefined) {
-      notSent.push({ row, message: `The import stopped at row ${stoppedAt}.` });
-      continue;
-    }
-
-    const key = `${importRow.firstName.trim().toLowerCase()}\u0000${importRow.lastName.trim().toLowerCase()}\u0000${importRow.guardianPhone.trim()}`;
-    const firstRow = firstRowOf.get(key);
-    if (firstRow !== undefined) {
-      results.push({ row, status: "rejected", errors: { guardianPhone: `Same student and guardian phone as row ${firstRow}.` } });
-      continue;
-    }
-    firstRowOf.set(key, row);
-
-    try {
-      results.push({ row, status: "created", student: await addStudent(importRow) });
-    } catch (error) {
-      if (error instanceof ApiValidationError) {
-        results.push({ row, status: "rejected", errors: { ...error.errors } });
-      } else if (error instanceof ApiError && error.status === 409) {
-        // Single create's only 409 is a duplicate, which it reports under guardianPhone.
-        results.push({ row, status: "rejected", errors: { guardianPhone: "A student with this name and guardian phone already exists." } });
-      } else if (error instanceof ApiError && error.status === 400) {
-        // No field to put it under, and every later row would get the same answer.
-        stoppedAt = row;
-        notSent.push({ row, message: "The server refused this row without saying why. It was not saved." });
-      } else {
-        stoppedAt = row;
-        notSent.push({ row, message: "The import stopped here. This row may or may not have been saved." });
-      }
-    }
+// More rows than the endpoint takes (MAX_IMPORT_ROWS). Thrown before anything is sent: the form already
+// refuses such a file, so this only guards a caller that skips the form.
+export class ImportTooLargeError extends Error {
+  constructor(rowCount: number) {
+    super(`Import at most ${MAX_IMPORT_ROWS} students at a time (got ${rowCount}).`);
+    this.name = "ImportTooLargeError";
   }
+}
 
-  const created = results.filter((result) => result.status === "created").length;
-  return { result: { created, rejected: results.length - created, results }, notSent };
+// The bulk endpoint of docs/contracts/students-import.md (SCRUM-300): every row in one POST, which the server
+// saves together in one transaction, so it is never split into batches (more than MAX_IMPORT_ROWS rows send
+// nothing). A row is sent with its line number and exactly the five fields the contract names. The server
+// checks each row on its own and answers one result per row, in request order, so its answer is the contract's
+// ImportResult as it is, and nothing is checked here.
+//
+// A failure is thrown as request() throws it, for the screen to word: an ApiValidationError for a 400 (its
+// `errors.students` says why), an ApiError for any other status, and the network error itself when there was
+// no answer, in which case the server may still have saved the rows (see ImportStudentsForm).
+export async function importStudents(rows: ImportRow[]): Promise<ImportResult> {
+  if (rows.length > MAX_IMPORT_ROWS) throw new ImportTooLargeError(rows.length);
+  if (rows.length === 0) return { created: 0, rejected: 0, results: [] };
+
+  return request<ImportResult>(`${STUDENTS_PATH}/import`, {
+    method: "POST",
+    body: {
+      students: rows.map(({ row, firstName, lastName, grade, guardianName, guardianPhone }) => ({
+        row,
+        firstName,
+        lastName,
+        grade,
+        guardianName,
+        guardianPhone,
+      })),
+    },
+  });
 }

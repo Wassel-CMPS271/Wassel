@@ -7,10 +7,8 @@ import { ApiError } from "@/lib/api/errors";
 import TodayPage from "./page";
 import HomePage from "../page";
 
-// The screen reads from runsSample.ts until the backend is merged, then from runs.ts. Both modules are pointed
-// at the same mocks so these tests keep working when the import is switched.
+// The screen reads from runs.ts; the two calls are replaced and the rest of the module is kept.
 const api = vi.hoisted(() => ({ getRunsDay: vi.fn(), getAbsentStudents: vi.fn() }));
-vi.mock("@/lib/api/runsSample", () => api);
 vi.mock("@/lib/api/runs", async (original) => ({ ...(await original<object>()), ...api }));
 
 const DATE = "2026-11-02";

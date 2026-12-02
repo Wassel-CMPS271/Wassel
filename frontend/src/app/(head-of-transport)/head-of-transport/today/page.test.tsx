@@ -1,12 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { getAbsentStudents, getRunsDay } from "@/lib/api/runsSample";
+import { getAbsentStudents, getRunsDay } from "@/lib/api/runs";
 import type { AbsentStudent, RunsDay } from "@/lib/api/runs";
 import runsSample from "@/lib/api/__fixtures__/runs/hot-runs.json";
 import absencesSample from "@/lib/api/__fixtures__/runs/hot-absences.json";
 import TodayPage from "./page";
 
-vi.mock("@/lib/api/runsSample", () => ({
+vi.mock("@/lib/api/runs", async (original) => ({
+  ...(await original<object>()),
   getRunsDay: vi.fn(),
   getAbsentStudents: vi.fn(),
 }));

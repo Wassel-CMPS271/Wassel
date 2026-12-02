@@ -252,7 +252,7 @@ describe("problemList", () => {
   it("lists the server's rejected rows and the preview's skipped rows together, sorted by row", () => {
     const { rows, skipped } = read(REQUEST_SAMPLE_CSV);
     const shuffled = [PARTIAL_RESULTS[4], PARTIAL_RESULTS[0], PARTIAL_RESULTS[2], PARTIAL_RESULTS[3], PARTIAL_RESULTS[1]];
-    expect(problemList(rows, shuffled, skipped, [])).toEqual([
+    expect(problemList(rows, shuffled, skipped)).toEqual([
       { row: 5, name: "Rami Aziz", kind: "rejected", messages: ['Guardian phone: Use a format like "+961 3 123 456" or "+961 70 234 567"'] },
       { row: 6, name: "zeina FAKHOURY", kind: "rejected", messages: ["Guardian phone: Same student and guardian phone as row 2."] },
       { row: 7, name: "Tarek Mansour", kind: "rejected", messages: ["Guardian phone: A student named Tarek Mansour with guardian phone +961 3 411 001 already exists."] },
@@ -267,32 +267,16 @@ describe("problemList", () => {
       { row: 9, status: "rejected", errors: { grade: "Grade is required" } },
       { row: 2, status: "rejected", errors: { firstName: "First name is required" } },
     ];
-    expect(problemList(sent, results, skipped, []).map((p) => p.row)).toEqual([2, 4, 9]);
-  });
-
-  it("mixes rows with no answer in by number, named from the rows sent, keeping their message as it is", () => {
-    const sent = [row({ row: 2 }), row({ row: 6, firstName: "Hadi" }), row({ row: 9, firstName: "Zeina" })];
-    const skipped: SkippedRow[] = [{ ...row({ row: 3, grade: "" }), errors: { grade: "Grade is required" } }];
-    const results: RowResult[] = [{ row: 2, status: "rejected", errors: { guardianPhone: "Taken" } }];
-    const notSent = [
-      { row: 9, message: "The import stopped at row 6." },
-      { row: 6, message: "The import stopped here. This row may or may not have been saved." },
-    ];
-    expect(problemList(sent, results, skipped, notSent)).toEqual([
-      { row: 2, name: "Lina Daher", kind: "rejected", messages: ["Guardian phone: Taken"] },
-      { row: 3, name: "Lina Daher", kind: "skipped", messages: ["Grade: Grade is required"] },
-      { row: 6, name: "Hadi Daher", kind: "notSent", messages: ["The import stopped here. This row may or may not have been saved."] },
-      { row: 9, name: "Zeina Daher", kind: "notSent", messages: ["The import stopped at row 6."] },
-    ]);
+    expect(problemList(sent, results, skipped).map((p) => p.row)).toEqual([2, 4, 9]);
   });
 
   it("orders a row's messages by field and keeps an unknown key as it is", () => {
     const results = [{ row: 2, status: "rejected" as const, errors: { guardianPhone: "p", other: "o", firstName: "f" } }];
-    expect(problemList([row()], results, [], [])[0].messages).toEqual(["First name: f", "Guardian phone: p", "other: o"]);
+    expect(problemList([row()], results, [])[0].messages).toEqual(["First name: f", "Guardian phone: p", "other: o"]);
   });
 
   it("is empty when every row was created", () => {
-    expect(problemList([row()], [{ row: 2, status: "created", student: STUDENT }], [], [])).toEqual([]);
+    expect(problemList([row()], [{ row: 2, status: "created", student: STUDENT }], [])).toEqual([]);
   });
 
   it("labels every field", () => {
