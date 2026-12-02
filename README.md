@@ -391,8 +391,8 @@ and open `index.html`), and print their line-coverage number in the run's Summar
 
 **Dependency scanning (SCRUM-253).** `frontend-build` fails on a high or critical known vulnerability in any npm
 package (`npm audit --audit-level=high`, dev packages included), so a newly published advisory can turn an
-unrelated PR red; the fix is to update the package, not to remove the step. `.github/dependabot.yml` opens weekly
-update PRs for Maven (`/backend`), npm (`/frontend`) and GitHub Actions. Dependabot **alerts** (which also cover the
+unrelated PR red; the fix is to update the package, not to remove the step. Dependabot version-update PRs are off
+(there is no `.github/dependabot.yml`), so updates are done by hand. Dependabot **alerts** (which also cover the
 backend's Maven libraries) are a repository setting that an admin turns on under Settings, Advanced Security.
 `next` is pinned to an exact version and `package.json` overrides the `postcss` that `next` bundles, because the
 bundled one has known high findings; drop the override once a `next` release ships a fixed one.
