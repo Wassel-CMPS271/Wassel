@@ -6,7 +6,9 @@ Merged develop `7ae1fd9`, preserving all prior changes and resolving the coverag
 document conflict with both sides retained. [PR212 and Hashem's comment review](2026-12-02-health-and-owner-review.md)
 supersede earlier owner-action summaries: live **GET200/HEAD200 health**, private
 HEAD targets and OPTIONS401 are verified. Added independent HEAD/privacy checks;
-**144/144 local controls pass**, with no failures/skips.
+**145/145 local controls pass**, with no failures/skips. The new authenticated
+discovery-index expectation was corrected to validate its health-only link set;
+all anonymous denials and private-endpoint404 checks remain.
 
 Our prior burst passes the owner's documented3s sign-in phase rule but fails the
 literal1s Jira criterion. Both remain reported; no threshold changed. Production's

@@ -37,7 +37,13 @@ async function fixture(options = {}) {
       code = options.headStatus ?? 200;
     } else if (["POST", "OPTIONS"].includes(request.method) && request.url === "/actuator/health") {
       code = options.openHealthMethod === request.method ? 204 : 401;
-    } else if (request.method === "HEAD" && ["/actuator", "/actuator/env", "/actuator/info", "/actuator/health/db"].includes(request.url)) {
+    } else if (["GET", "HEAD"].includes(request.method) && request.url === "/actuator") {
+      code = role ? 200 : 401;
+      if (role) data = { _links: {
+        self: { href: "http://fixture/actuator" }, health: { href: "http://fixture/actuator/health" },
+        ...(options.discoveryExtra ? { env: { href: "http://fixture/actuator/env" } } : {}),
+      } };
+    } else if (request.method === "HEAD" && ["/actuator/env", "/actuator/info", "/actuator/health/db"].includes(request.url)) {
       code = options.openHeadPath === request.url ? 200 : role ? 404 : 401;
     } else if (request.method === "GET" && request.url === "/actuator/env") {
       code = role ? 404 : 401;
@@ -203,5 +209,12 @@ test("rejects an opened OPTIONS method on public health", async () => {
   await againstFixture({ openHealthMethod: "OPTIONS" }, async origin => {
     const result = await runVerifier(origin); assert.notEqual(result.code, 0);
     assert.match(result.output, /public health still rejects POST and OPTIONS/);
+  });
+});
+
+test("authenticated discovery cannot advertise another actuator endpoint", async () => {
+  await againstFixture({ discoveryExtra: true }, async origin => {
+    const result = await runVerifier(origin); assert.notEqual(result.code, 0);
+    assert.match(result.output, /Discovery advertises a non-health endpoint/);
   });
 });

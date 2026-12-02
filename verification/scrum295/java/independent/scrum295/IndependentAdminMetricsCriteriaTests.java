@@ -80,8 +80,17 @@ class IndependentAdminMetricsCriteriaTests {
         mvc.perform(head("/actuator/health")).andExpect(status().isOk());
         for (String path : List.of("/actuator", "/actuator/env", "/actuator/info", "/actuator/health/db")) {
             mvc.perform(head(path)).andExpect(status().isUnauthorized());
-            mvc.perform(head(path).with(as(Role.ADMIN))).andExpect(status().isNotFound());
+            if (!path.equals("/actuator")) mvc.perform(head(path).with(as(Role.ADMIN))).andExpect(status().isNotFound());
         }
+        // The authenticated Spring discovery index exists, but may list only itself and health.
+        mvc.perform(head("/actuator").with(as(Role.ADMIN))).andExpect(status().isOk());
+        String discovery = mvc.perform(get("/actuator").with(as(Role.ADMIN))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        Map<String,Object> body = JsonPath.read(discovery, "$");
+        assertEquals(Set.of("_links"), body.keySet());
+        Map<String,Object> links = JsonPath.read(discovery, "$._links");
+        assertTrue(links.containsKey("self") && links.containsKey("health"));
+        assertTrue(Set.of("self", "health", "health-path").containsAll(links.keySet()));
     }
     @Test void publicHealthStillRefusesUnauthenticatedWritesAndOptions() throws Exception {
         mvc.perform(post("/actuator/health")).andExpect(status().isUnauthorized());

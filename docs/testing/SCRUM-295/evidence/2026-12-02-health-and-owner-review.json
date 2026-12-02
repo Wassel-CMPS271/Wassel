@@ -138,15 +138,15 @@
     ]
   },
   "localControls": {
-    "tests": 144,
-    "passed": 144,
+    "tests": 145,
+    "passed": 145,
     "failed": 0,
     "skipped": 0,
-    "general": 140,
+    "general": 141,
     "k6Adapter": 4
   },
   "currentNativeCriteria": {
-    "status": "Not yet executed after new tests; assessed at PR Checks"
+    "status": "Pending corrected-source CI; no passing result claimed yet"
   },
   "currentIsolatedHttp": {
     "status": "Not yet executed after new checks; assessed at PR Checks"
@@ -157,5 +157,17 @@
   "allMergeConflictsResolved": true,
   "draft": true,
   "jiraStatusChanged": false,
-  "mergePerformed": false
+  "mergePerformed": false,
+  "firstNativeRun": {
+    "source": "18695a7ebd0496c3cb04df988d0e26c998abbd48",
+    "run": 46867670254,
+    "job": 143413219054,
+    "tests": 19,
+    "passed": 18,
+    "failures": 1,
+    "errors": 0,
+    "skipped": 0,
+    "reason": "Own new test incorrectly expected authenticated actuator discovery HEAD404; actual200 is normal protected index",
+    "correction": "Require authenticated discovery200 and only _links with self/health relations; preserve signed-out401 and non-health authenticated404"
+  }
 }

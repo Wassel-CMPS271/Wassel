@@ -71,13 +71,24 @@ Bounded public reads at **13:00:57–13:00:59 Beirut on2December** actually retu
 observed live deployment.** No additional health implementation fix is requested.
 No service was stopped, no login used and no live load or write request sent.
 
-Local verifier controls: **144/144 passed** (140general +4ESM controls), zero
-failures/skips. The independent black-box metrics verifier now executes10checks
+Local verifier controls after correction: **145/145 passed** (141general +4ESM),
+zero failures/skips. The independent black-box metrics verifier now executes10checks
 instead of7; added negative controls detect the old HEAD401, redirected health,
 opened actuator HEAD path, opened OPTIONS method and leaked HEAD body. The real
 PostgreSQL criteria add2health tests; disposable real HTTP verification adds3checks.
 Those current-source results are recorded after their actual CI execution, not
 inferred from synthetic controls. Syntax, YAML, policy and diff checks pass.
+
+The first PostgreSQL run on `18695a7` executed19criteria: **18passed/1failed**,
+zero errors/skips ([run46867670254](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46867670254)).
+The failure was our new expectation that an authenticated HEAD of `/actuator`
+returns404; actual200 is the normal protected discovery index. [Spring documents
+this index](https://docs.spring.io/spring-boot/reference/actuator/endpoints.html#actuator.endpoints.hypermedia).
+Corrected only that new expectation: anonymous requests still require401,
+non-health endpoint requests by ADMIN still require404, and authenticated
+discovery must contain only `_links` advertising self/health/health-path. A new
+negative control rejects discovery of another endpoint. The original failure is
+preserved here; no existing functional/privacy assertion or runtime code changed.
 
 ## Monitoring evidence still missing
 

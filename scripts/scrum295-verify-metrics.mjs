@@ -93,7 +93,22 @@ test("HEAD health remains public with an empty body", async () => {
 test("HEAD does not open other actuator targets", async () => {
   for (const path of ["/actuator", "/actuator/env", "/actuator/info", "/actuator/health/db"]) {
     assert.equal((await request(path, undefined, "HEAD")).status, 401, path);
-    assert.equal((await request(path, cookies.admin, "HEAD")).status, 404, path);
+    if (path !== "/actuator") assert.equal((await request(path, cookies.admin, "HEAD")).status, 404, path);
+  }
+  // Spring's authenticated discovery index is not an additional public endpoint.
+  assert.equal((await request("/actuator", cookies.admin, "HEAD")).status, 200);
+  const index = await request("/actuator", cookies.admin);
+  assert.equal(index.status, 200);
+  const body = await index.json();
+  assert.deepEqual(Object.keys(body), ["_links"]);
+  const links = body._links;
+  assert.ok(links && typeof links === "object" && !Array.isArray(links));
+  assert.ok(Object.hasOwn(links, "self") && Object.hasOwn(links, "health"));
+  for (const [name, link] of Object.entries(links)) {
+    assert.ok(["self", "health", "health-path"].includes(name), "Discovery advertises a non-health endpoint");
+    assert.ok(link && typeof link.href === "string");
+    const suffix = name === "self" ? "/actuator" : name === "health" ? "/actuator/health" : "/actuator/health/{*path}";
+    assert.ok(link.href.endsWith(suffix), "Discovery link must target only health or itself");
   }
 });
 
