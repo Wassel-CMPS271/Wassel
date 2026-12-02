@@ -10,6 +10,11 @@ HEAD targets and OPTIONS401 are verified. Added independent HEAD/privacy checks;
 discovery-index expectation was corrected to validate its health-only link set;
 all anonymous denials and private-endpoint404 checks remain.
 
+Corrected-source PostgreSQL/Flyway criteria pass **19/19** with no failures/errors/
+skips; expanded disposable real HTTP/2FA/health/restart checks pass **13/13**. The
+first18/19 result and exact discovery-expectation correction are retained in the
+current report. Runtime evidence ZIP digest was independently verified.
+
 Our prior burst passes the owner's documented3s sign-in phase rule but fails the
 literal1s Jira criterion. Both remain reported; no threshold changed. Production's
 120-email cap is intentional; an explicitly declared fake-mail replay cap is a

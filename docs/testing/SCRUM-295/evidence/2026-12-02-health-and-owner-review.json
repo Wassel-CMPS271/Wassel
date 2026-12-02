@@ -146,10 +146,244 @@
     "k6Adapter": 4
   },
   "currentNativeCriteria": {
-    "status": "Pending corrected-source CI; no passing result claimed yet"
+    "source": "c609717fa4e4ccb6d2f482ad5f94938bacd3e11c",
+    "run": 46868367508,
+    "job": 143415666205,
+    "tests": 19,
+    "passed": 19,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
   },
   "currentIsolatedHttp": {
-    "status": "Not yet executed after new checks; assessed at PR Checks"
+    "source": "18695a7ebd0496c3cb04df988d0e26c998abbd48",
+    "run": 46867735468,
+    "job": 143413440201,
+    "checks": 13,
+    "passed": 13,
+    "failed": 0,
+    "externalMonitorVerified": false,
+    "runtimeFilesUnchangedSinceTestedSource": true,
+    "artifact": {
+      "artifactId": 15597460422,
+      "digest": "sha256:87c9089fca585b1e33740a85f344a883590462754ac5f8a8766506b96435de8f",
+      "verified": true,
+      "files": {
+        "candidate-environment.json": {
+          "mode": "metrics-http",
+          "candidateSource": "18695a7ebd0496c3cb04df988d0e26c998abbd48",
+          "loadSource": "18695a7ebd0496c3cb04df988d0e26c998abbd48",
+          "flywayVersion": "18",
+          "host": {
+            "platform": "linux",
+            "release": "7.0.0-1020-azure",
+            "cpus": 4,
+            "memoryBytes": 16759435264
+          },
+          "services": {
+            "backend": {
+              "nanoCpus": 1000000000,
+              "memoryBytes": 1073741824
+            },
+            "postgres": {
+              "nanoCpus": 1000000000,
+              "memoryBytes": 1073741824
+            },
+            "mail-stub": {
+              "nanoCpus": 250000000,
+              "memoryBytes": 134217728
+            }
+          },
+          "internalOnlyNetwork": true,
+          "mailDelayMillis": 800,
+          "noExternalMailOrRoadTraffic": true,
+          "emailCapOverrides": false,
+          "authDailyCap": 120,
+          "authDailyCapSource": "application.yml default; staging and container quota overrides rejected",
+          "dataset": {
+            "students": 1000,
+            "buses": 40,
+            "parents": 800,
+            "drivers": 40,
+            "routes": 40
+          },
+          "extraAdminFixture": true,
+          "loadScriptSha256": "79dd5d4667f2499f287906fe6cf4fc8a88c9f3e94c8f9e52711d3d608e8a709f",
+          "seedSha256": "5a5c4d9b18d2f9d139b1207cb598af772d2441d5c6907a79f67dd09957f57214"
+        },
+        "metrics-http-result.json": {
+          "candidateSource": "18695a7ebd0496c3cb04df988d0e26c998abbd48",
+          "sourceWasNotPatched": true,
+          "externalMonitorVerified": false,
+          "events": [
+            {
+              "action": "stop own backend",
+              "at": "2026-12-02T11:08:24.753Z"
+            },
+            {
+              "action": "restart own backend",
+              "at": "2026-12-02T11:08:28.357Z"
+            }
+          ],
+          "clientExit": 0,
+          "result": {
+            "candidateSource": "18695a7ebd0496c3cb04df988d0e26c998abbd48",
+            "scope": "Real HTTP with password and fake-provider-delivered2FA, private backend outage/recovery and metrics restart; no external monitor or frontend alert claim.",
+            "checks": [
+              {
+                "name": "Public health is minimal",
+                "pass": true,
+                "observation": {
+                  "at": "2026-12-02T11:08:19.640Z",
+                  "httpStatus": 200,
+                  "status": "UP",
+                  "keys": [
+                    "groups",
+                    "status"
+                  ]
+                }
+              },
+              {
+                "name": "HEAD health is public and has no body",
+                "pass": true,
+                "httpStatus": 200,
+                "emptyBody": true
+              },
+              {
+                "name": "Other actuator HEAD requests remain private",
+                "pass": true,
+                "pathsChecked": 4,
+                "status": 401
+              },
+              {
+                "name": "Health still rejects POST and OPTIONS",
+                "pass": true,
+                "methodsChecked": [
+                  "POST",
+                  "OPTIONS"
+                ],
+                "status": 401
+              },
+              {
+                "name": "No session is refused without metric fields",
+                "pass": true,
+                "status": 401
+              },
+              {
+                "name": "Real admin session receives canonical aggregate metrics",
+                "pass": true,
+                "status": 200,
+                "resetsOnRestart": true
+              },
+              {
+                "name": "Real head session is refused without metric fields",
+                "pass": true,
+                "status": 403
+              },
+              {
+                "name": "Real driver session is refused without metric fields",
+                "pass": true,
+                "status": 403
+              },
+              {
+                "name": "Real parent session is refused without metric fields",
+                "pass": true,
+                "status": 403
+              },
+              {
+                "name": "Actuator prefix lookalike 404 increments request count",
+                "pass": true,
+                "responseStatus": 404,
+                "expectedDelta": 1,
+                "actualDelta": 1
+              },
+              {
+                "name": "Two real invalid-password answers increment exact counters",
+                "pass": true,
+                "requestDelta": 2,
+                "failedSignInDelta": 2
+              },
+              {
+                "name": "Private backend outage and recovery are actually observed",
+                "pass": true,
+                "down": {
+                  "at": "2026-12-02T11:08:25.056Z",
+                  "networkFailure": true
+                },
+                "up": {
+                  "at": "2026-12-02T11:08:48.319Z",
+                  "httpStatus": 200,
+                  "status": "UP",
+                  "keys": [
+                    "groups",
+                    "status"
+                  ]
+                },
+                "observedDownToUpMillis": 23263,
+                "externalAlertObserved": false
+              },
+              {
+                "name": "Actual backend restart resets counters and preserves valid session",
+                "pass": true,
+                "newSince": "2026-12-02T11:08:42.701318126Z",
+                "zeroCounters": true,
+                "sameAuthenticatedCookieAccepted": true
+              }
+            ],
+            "externalMonitorVerified": false,
+            "frontendMonitorVerified": false,
+            "prefixObservation": {
+              "responseStatus": 404,
+              "expectedDelta": 1,
+              "actualDelta": 1
+            },
+            "beforeRestart": {
+              "since": "2026-12-02T11:08:12.681451328Z",
+              "resetsOnRestart": true,
+              "requests": {
+                "total": 11,
+                "serverErrors": 0,
+                "errorRate": 0,
+                "tooManyRequests": 0,
+                "p95Millis": 1270,
+                "latencySample": 11
+              },
+              "signIns": {
+                "failed": 2,
+                "lockouts": 0
+              },
+              "notifications": {
+                "sent": 0,
+                "failed": 0,
+                "successRate": null
+              }
+            },
+            "afterRestart": {
+              "since": "2026-12-02T11:08:42.701318126Z",
+              "resetsOnRestart": true,
+              "requests": {
+                "total": 0,
+                "serverErrors": 0,
+                "errorRate": null,
+                "tooManyRequests": 0,
+                "p95Millis": null,
+                "latencySample": 0
+              },
+              "signIns": {
+                "failed": 0,
+                "lockouts": 0
+              },
+              "notifications": {
+                "sent": 0,
+                "failed": 0,
+                "successRate": null
+              }
+            },
+            "passed": true
+          }
+        }
+      }
+    }
   },
   "fullLoadExecuted": false,
   "externalOutageExecuted": false,
@@ -169,5 +403,12 @@
     "skipped": 0,
     "reason": "Own new test incorrectly expected authenticated actuator discovery HEAD404; actual200 is normal protected index",
     "correction": "Require authenticated discovery200 and only _links with self/health relations; preserve signed-out401 and non-health authenticated404"
-  }
+  },
+  "ordinaryCI": {
+    "source": "c609717fa4e4ccb6d2f482ad5f94938bacd3e11c",
+    "pushRun": 46868367465,
+    "prRun": 46868381098,
+    "statusAtReportUpdate": "Running; final statuses available at the linked runs and PR Checks"
+  },
+  "mergeableObserved": true
 }

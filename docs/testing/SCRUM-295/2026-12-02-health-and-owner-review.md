@@ -79,6 +79,20 @@ PostgreSQL criteria add2health tests; disposable real HTTP verification adds3che
 Those current-source results are recorded after their actual CI execution, not
 inferred from synthetic controls. Syntax, YAML, policy and diff checks pass.
 
+**Actual execution after correction:** [PostgreSQL/Flyway criteria on `c609717`](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46868367508)
+pass **19/19**, zero failures/errors/skips (8request/counter +6security/health
++5notification/delivery). [Isolated real HTTP checks on `18695a7`](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46867735468)
+pass **13/13**: real four-role password/2FA, HEAD/public-health/privacy, prefix
+and exact counter deltas, actual backend restart/reset with the same valid session.
+Observed private down-to-up interval23,263ms; stack cleanup passed. The runtime
+and health-verifier files are byte-identical in `c609717`; source SHAs are kept
+explicit rather than claiming a different commit was executed. The sanitized
+artifact15597460422 was downloaded and its SHA256 matched GitHub metadata.
+Normal full frontend/Maven/browser [push CI](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46868367465)
+and [PR CI](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46868381098)
+were running at this report update; their live results and subsequent documentation
+head's results are at PR Checks. No unexecuted suite is called passed here.
+
 The first PostgreSQL run on `18695a7` executed19criteria: **18passed/1failed**,
 zero errors/skips ([run46867670254](https://github.com/Wassel-CMPS271/Wassel/actions/runs/46867670254)).
 The failure was our new expectation that an authenticated HEAD of `/actuator`
