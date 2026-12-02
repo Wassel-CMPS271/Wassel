@@ -52,19 +52,74 @@ export async function request<T = void>(
       return (response.status === 204 ? undefined : await response.json()) as T;
     }
 
-    // The body can be empty or not JSON (a 401 from /api/auth/me is empty). A
-    // timeout while reading it still rejects as an AbortError, not an ApiError.
-    const problem = await response.json().catch((error: unknown) => {
-      if (controller?.signal.aborted) throw error;
-      return undefined;
-    });
-    if (problem?.errors && typeof problem.errors === "object") {
-      throw new ApiValidationError(problem.errors);
-    }
-    throw new ApiError(response.status, problem?.detail, studentIdsOf(problem), retryAfterOf(response));
+    throw await errorFor(response, () => controller?.signal.aborted ?? false);
   } finally {
     clearTimeout(timer);
   }
+}
+
+// Turns a non-2xx response into the ApiValidationError or ApiError callers expect; shared by request() and
+// requestFile() below, so a CSV call fails the same way a JSON call does. `aborted()` reports whether a
+// timeout fired, so a stalled body read on a failure status still rejects as the AbortError it is, not a
+// misleading ApiError (request() is the only caller that ever passes a controller that can report true).
+async function errorFor(response: Response, aborted: () => boolean): Promise<ApiValidationError | ApiError> {
+  // The body can be empty or not JSON (a 401 from /api/auth/me is empty).
+  const problem = await response.json().catch((error: unknown) => {
+    if (aborted()) throw error;
+    return undefined;
+  });
+  if (problem?.errors && typeof problem.errors === "object") {
+    return new ApiValidationError(problem.errors);
+  }
+  return new ApiError(response.status, problem?.detail, studentIdsOf(problem), retryAfterOf(response));
+}
+
+// request() always reads a 2xx body as JSON, so a non-JSON success body (a CSV export) would throw a
+// SyntaxError that looks exactly like a network failure. requestFile() is the one exception to "every call
+// goes through request()": same base URL, cookies and GET, but it reads the body as a Blob and reports the
+// file name the server gave it, for the one kind of call whose success body isn't JSON (today, only the
+// transport totals export, lib/api/transportTotals.ts). `timeoutMs` is the same optional abort-after-this-
+// long pattern as request(), including the aborted() hook into errorFor so a stalled failure body still
+// rejects as the AbortError it is, not a misleading ApiError.
+export async function requestFile(
+  path: string,
+  { timeoutMs }: { timeoutMs?: number } = {},
+): Promise<{ blob: Blob; fileName: string | undefined }> {
+  const controller = timeoutMs === undefined ? undefined : new AbortController();
+  const timer = controller && setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(`${BASE_URL}${path}`, {
+      method: "GET",
+      credentials: "include",
+      signal: controller?.signal,
+    });
+    if (!response.ok) {
+      throw await errorFor(response, () => controller?.signal.aborted ?? false);
+    }
+    return { blob: await response.blob(), fileName: fileNameOf(response) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// The file name from Content-Disposition ("attachment; filename=\"x.csv\"", or the filename* form). The
+// backend's CORS exposes Retry-After and X-Request-Id, but not Content-Disposition (SecurityConfig.java),
+// so this reads as undefined in local development, where the frontend and backend are different origins;
+// it reads the real header once both are served through the same /api proxy, as a deployment is. Callers
+// fall back to a name of their own.
+function fileNameOf(response: Response): string | undefined {
+  const header = response.headers?.get?.("Content-Disposition");
+  if (!header) return undefined;
+  const encoded = /filename\*=(?:UTF-8'')?([^;]+)/i.exec(header);
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded[1].trim().replace(/^"|"$/g, ""));
+    } catch {
+      // Falls through to the plain form below.
+    }
+  }
+  const plain = /filename="?([^";]+)"?/i.exec(header);
+  return plain ? plain[1].trim() : undefined;
 }
 
 // Retry-After in whole seconds. A date, a negative or a non-number is dropped,

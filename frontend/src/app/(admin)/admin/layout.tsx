@@ -7,7 +7,7 @@ import { MotionConfig, motion } from "framer-motion";
 import { RoleGuard } from "@/components/auth/RoleGuard";
 import { UserBlock } from "@/components/auth/UserBlock";
 import { BrandMark } from "@/components/ui/BrandMark";
-import { CalendarIcon, ClockIcon, MailIcon, PulseIcon, RouteIcon } from "@/components/ui/icons";
+import { CalendarIcon, ClockIcon, MailIcon, PulseIcon, RouteIcon, StudentIcon } from "@/components/ui/icons";
 import { colors, darkPageBackground, darkTheme, radius, sizing, spacing } from "@/styles/tokens";
 
 interface NavItem {
@@ -19,6 +19,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { label: "Transport", href: "/admin/transport", enabled: true, Icon: RouteIcon },
+  { label: "Attendance", href: "/admin/attendance", enabled: true, Icon: StudentIcon },
   { label: "School times", href: "/admin/school-times", enabled: true, Icon: ClockIcon },
   { label: "School calendar", href: "/admin/calendar", enabled: true, Icon: CalendarIcon },
   { label: "Head of transportation", href: "/admin/head-of-transport", enabled: true, Icon: MailIcon },
