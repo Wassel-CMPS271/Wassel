@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/Card";
 import { darkTheme, radius, spacing } from "@/styles/tokens";
 
 // Decorative (aria-hidden): the accessible loading state is the status text next to it, as in
-// transport/TransportOverviewSkeleton.tsx.
+// components/admin/AdminCardSkeleton.tsx.
 export function Skeleton() {
   const prefersReducedMotion = useReducedMotion();
   const block = (height: string) => (
