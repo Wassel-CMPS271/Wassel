@@ -4,9 +4,9 @@
 //   GET /api/head-of-transport/attendance        -> AttendancePage (AttendanceRow[])
 //   GET /api/head-of-transport/attendance/audit  -> AuditPage (AuditEntry[])
 //
-// Hashem is widening both (same URLs, same filters, same limits) to also allow ADMIN; until that backend PR
-// merges, an admin gets a 403 here live. The admin screen calls these two functions the same way
-// adminTransport.ts already calls the admin's own transport-overview endpoint.
+// Both endpoints also allow ADMIN (SCRUM-277, #213), same URLs, filters and limits as the head of
+// transportation's own calls. The admin screen calls these two functions the same way adminTransport.ts
+// already calls the admin's own transport-overview endpoint.
 //
 // Read-only. `from` and `to` are required, both inclusive, at most 62 days apart; `studentId` and `routeId`
 // are optional and combinable; `page` is 0-based (default 0), `size` is 1-200 (default 50). An unknown or

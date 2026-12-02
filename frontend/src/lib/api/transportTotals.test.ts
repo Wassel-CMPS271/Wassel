@@ -112,4 +112,27 @@ describe("exportTransportTotals", () => {
 
     await expect(exportTransportTotals({ from, to })).rejects.toThrow("Failed to fetch");
   });
+
+  // A CSV for a whole range can take longer than a plain JSON read, so this passes requestFile() a
+  // timeout rather than waiting on a stalled request forever (client.test.ts's "requestFile timeoutMs"
+  // covers requestFile() itself; this just confirms the 30s value actually reaches it).
+  it("aborts and rejects after 30s on a stalled request", async () => {
+    vi.useFakeTimers();
+    const fetcher = vi.fn((_url: string, init?: RequestInit) => {
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(new DOMException("The operation was aborted.", "AbortError"));
+        });
+      });
+    });
+    vi.stubGlobal("fetch", fetcher);
+
+    const pending = exportTransportTotals({ from, to });
+    const assertion = expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    await assertion;
+    expect(fetcher).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    vi.useRealTimers();
+  });
 });

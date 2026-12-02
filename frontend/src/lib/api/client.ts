@@ -78,19 +78,35 @@ async function errorFor(response: Response, aborted: () => boolean): Promise<Api
 // SyntaxError that looks exactly like a network failure. requestFile() is the one exception to "every call
 // goes through request()": same base URL, cookies and GET, but it reads the body as a Blob and reports the
 // file name the server gave it, for the one kind of call whose success body isn't JSON (today, only the
-// transport totals export, lib/api/transportTotals.ts).
-export async function requestFile(path: string): Promise<{ blob: Blob; fileName: string | undefined }> {
-  const response = await fetch(`${BASE_URL}${path}`, { method: "GET", credentials: "include" });
-  if (!response.ok) {
-    throw await errorFor(response, () => false);
+// transport totals export, lib/api/transportTotals.ts). `timeoutMs` is the same optional abort-after-this-
+// long pattern as request(), including the aborted() hook into errorFor so a stalled failure body still
+// rejects as the AbortError it is, not a misleading ApiError.
+export async function requestFile(
+  path: string,
+  { timeoutMs }: { timeoutMs?: number } = {},
+): Promise<{ blob: Blob; fileName: string | undefined }> {
+  const controller = timeoutMs === undefined ? undefined : new AbortController();
+  const timer = controller && setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(`${BASE_URL}${path}`, {
+      method: "GET",
+      credentials: "include",
+      signal: controller?.signal,
+    });
+    if (!response.ok) {
+      throw await errorFor(response, () => controller?.signal.aborted ?? false);
+    }
+    return { blob: await response.blob(), fileName: fileNameOf(response) };
+  } finally {
+    clearTimeout(timer);
   }
-  return { blob: await response.blob(), fileName: fileNameOf(response) };
 }
 
 // The file name from Content-Disposition ("attachment; filename=\"x.csv\"", or the filename* form). The
-// backend's CORS exposes only Retry-After today (SecurityConfig.java), so this reads as undefined in local
-// development, where the frontend and backend are different origins; it reads the real header once both are
-// served through the same /api proxy, as a deployment is. Callers fall back to a name of their own.
+// backend's CORS exposes Retry-After and X-Request-Id, but not Content-Disposition (SecurityConfig.java),
+// so this reads as undefined in local development, where the frontend and backend are different origins;
+// it reads the real header once both are served through the same /api proxy, as a deployment is. Callers
+// fall back to a name of their own.
 function fileNameOf(response: Response): string | undefined {
   const header = response.headers?.get?.("Content-Disposition");
   if (!header) return undefined;

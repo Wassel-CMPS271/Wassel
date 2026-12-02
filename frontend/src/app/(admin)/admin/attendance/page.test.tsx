@@ -104,6 +104,16 @@ describe("loading the screen", () => {
 
     expect(await screen.findAllByText("Deleted route")).not.toHaveLength(0);
   });
+
+  it("disables the route filter and shows a hint when the overview has no routes (a holiday)", async () => {
+    router({ overview: () => ({ status: 200, body: { ...overview, dayType: "HOLIDAY", runs: [] } }) });
+    render(<AttendancePage />);
+
+    const select = await screen.findByLabelText("Route");
+    expect(select).toBeDisabled();
+    expect(screen.getByText("No routes run today, so the route filter is unavailable.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });
 
 describe("authorization", () => {
@@ -436,6 +446,24 @@ describe("export", () => {
     await screen.findByRole("table");
 
     expect(screen.getByText(/always covers the whole school/)).toBeInTheDocument();
+  });
+
+  it("keeps the applied range in the label and the export URL when From is edited without Apply", async () => {
+    const fetcher = router();
+    render(<AttendancePage />);
+    await screen.findByRole("table");
+    expect(screen.getByText(`Downloads ${DEFAULT_FROM} to ${TODAY}`)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("From date"), { target: { value: "2026-01-01" } });
+    // Apply (Show records) was never pressed.
+    expect(screen.getByText(`Downloads ${DEFAULT_FROM} to ${TODAY}`)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
+    await screen.findByText("Downloaded wassel-transport-x.csv");
+
+    const exportUrl = fetcher.mock.calls.map((call) => String(call[0])).find((url) => url.includes("/export"));
+    expect(exportUrl).toContain(`from=${DEFAULT_FROM}`);
+    expect(exportUrl).toContain(`to=${TODAY}`);
   });
 });
 

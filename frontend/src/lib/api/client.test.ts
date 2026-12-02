@@ -435,18 +435,19 @@ describe("request Retry-After (SCRUM-288)", () => {
   });
 });
 
+// Shared by both requestFile() describes below.
+function mockCsvResponse(disposition?: string) {
+  const headers = new Headers({ "Content-Type": "text/csv" });
+  if (disposition !== undefined) headers.set("Content-Disposition", disposition);
+  const fetcher = vi.fn().mockResolvedValue(new Response("date,runs\r\n2026-11-03,4\r\n", { status: 200, headers }));
+  vi.stubGlobal("fetch", fetcher);
+  return fetcher;
+}
+
 // Why requestFile() exists at all, and not a plain fetch in the caller: request() always calls
 // response.json() on a 2xx, which would throw on a CSV body; see the comment on requestFile() in client.ts.
 describe("requestFile", () => {
   afterEach(() => vi.unstubAllGlobals());
-
-  function mockCsvResponse(disposition?: string) {
-    const headers = new Headers({ "Content-Type": "text/csv" });
-    if (disposition !== undefined) headers.set("Content-Disposition", disposition);
-    const fetcher = vi.fn().mockResolvedValue(new Response("date,runs\r\n2026-11-03,4\r\n", { status: 200, headers }));
-    vi.stubGlobal("fetch", fetcher);
-    return fetcher;
-  }
 
   it("calls the backend's base URL with credentials and no body", async () => {
     const fetcher = mockCsvResponse('attachment; filename="wassel-transport-2026-11-03_2026-11-05.csv"');
@@ -545,5 +546,106 @@ describe("requestFile", () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
 
     await expect(requestFile("/api/x")).rejects.toThrow("Failed to fetch");
+  });
+});
+
+// Same AbortController/timer pattern as request()'s own "request timeoutMs" describe above, reused by
+// requestFile() for the one caller that needs it today (transportTotals.ts, a CSV that can take longer
+// than a plain JSON read).
+describe("requestFile timeoutMs", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  function fetchThatRejectsOnAbort() {
+    return vi.fn((_url: string, init?: RequestInit) => {
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(new DOMException("The operation was aborted.", "AbortError"));
+        });
+      });
+    });
+  }
+
+  it("sends no signal when timeoutMs is not given", async () => {
+    const fetcher = mockCsvResponse();
+
+    await requestFile("/api/x");
+
+    expect(fetcher).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ signal: undefined }));
+  });
+
+  it("a stalled fetch rejects with AbortError after the timeout", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", fetchThatRejectsOnAbort());
+
+    const pending = requestFile("/api/x", { timeoutMs: 30_000 });
+    const assertion = expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    await assertion;
+  });
+
+  // The headers arrive at once but a non-2xx's error body never does; errorFor's aborted() hook (shared
+  // with request()) must turn that stalled json() rejection into the same AbortError, not an ApiError.
+  function fetchWithStalledErrorBody(status: number) {
+    return vi.fn((_url: string, init?: RequestInit) =>
+      Promise.resolve({
+        ok: false,
+        status,
+        json: () =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => {
+              reject(new DOMException("The operation was aborted.", "AbortError"));
+            });
+          }),
+        headers: new Headers(),
+      }),
+    );
+  }
+
+  it("a stalled error body on a non-2xx also rejects as AbortError", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", fetchWithStalledErrorBody(503));
+
+    const pending = requestFile("/api/x", { timeoutMs: 30_000 });
+    const assertion = expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    await assertion;
+    await expect(pending).rejects.not.toBeInstanceOf(ApiError);
+  });
+
+  it("without timeoutMs, a stalled error body rejects as the plain ApiError it always was, never AbortError", async () => {
+    const fetcher = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: () => Promise.reject(new SyntaxError("Unexpected end of JSON input")),
+      headers: new Headers(),
+    });
+    vi.stubGlobal("fetch", fetcher);
+
+    await expect(requestFile("/api/x")).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("resolves a 200 read in time and leaves no timer behind", async () => {
+    vi.useFakeTimers();
+    mockCsvResponse('attachment; filename="x.csv"');
+
+    await expect(requestFile("/api/x", { timeoutMs: 30_000 })).resolves.toMatchObject({ fileName: "x.csv" });
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("clears the timer on a non-2xx read in time", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: "No." }), { status: 403 })),
+    );
+
+    await expect(requestFile("/api/x", { timeoutMs: 30_000 })).rejects.toBeInstanceOf(ApiError);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

@@ -21,8 +21,8 @@ import { RangeForm, type RouteOption } from "./RangeForm";
 import { Skeleton } from "./Skeleton";
 
 // The page size is fixed (SCRUM-277 decision): the admin screen never offers a size control, only paging
-// at 50 (the contract's default), matching the limits Hashem is widening HEAD_OF_TRANSPORT's own
-// attendance endpoints to also allow ADMIN on (same URLs, same filters, same limits).
+// at 50 (the contract's default), matching the limits HEAD_OF_TRANSPORT's own attendance endpoints also
+// allow ADMIN on (same URLs, same filters, same limits; SCRUM-277, #213).
 const SIZE = 50;
 const minTarget: CSSProperties = { minHeight: sizing.tapTarget };
 const muted: CSSProperties = { color: darkTheme.text.secondary };
@@ -99,8 +99,8 @@ function useRecordsQuery<T>(
 // Admin attendance and audit (SCRUM-277, docs/contracts/attendance.md): one page, two tabs, over a
 // validated date range with an optional route filter, plus a CSV export of the day totals for the same
 // range. Calls the head of transportation's own endpoints directly (adminAttendance.ts, transportTotals.ts)
-// the same way adminTransport.ts already calls the admin's own transport-overview endpoint; until
-// Hashem's PR widens them to also allow ADMIN, every one of these calls gets a 403 live.
+// the same way adminTransport.ts already calls the admin's own transport-overview endpoint; those
+// endpoints also allow ADMIN (#213).
 export default function AttendancePage() {
   const [tab, setTab] = useState<Tab>("attendance");
   const attendanceTabRef = useRef<HTMLButtonElement>(null);

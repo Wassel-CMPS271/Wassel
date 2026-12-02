@@ -39,6 +39,11 @@ export function RangeForm({
   from, to, onFromChange, onToChange, fieldErrors, onApply, disabled,
   minDate, maxDate, routeId, onRouteChange, routes, routesStatus,
 }: RangeFormProps) {
+  // A holiday or a day with no runs (admin-transport-overview.md) answers with an empty route list, not a
+  // failure: the select still has nothing useful to offer, so it is disabled the same way a failed load
+  // disables it, but with its own, non-alert hint.
+  const noRoutes = routesStatus === "ready" && routes.length === 0;
+
   let routeHint = null;
   if (routesStatus === "loading") {
     routeHint = (
@@ -50,6 +55,12 @@ export function RangeForm({
     routeHint = (
       <span role="alert" className="text-sm" style={{ color: colors.error[500] }}>
         Couldn&apos;t load routes. The route filter is unavailable.
+      </span>
+    );
+  } else if (noRoutes) {
+    routeHint = (
+      <span className="text-sm" style={{ color: darkTheme.text.muted }}>
+        No routes run today, so the route filter is unavailable.
       </span>
     );
   }
@@ -93,7 +104,7 @@ export function RangeForm({
           <select
             id="attendance-route-filter"
             value={routeId}
-            disabled={disabled || routesStatus !== "ready"}
+            disabled={disabled || routesStatus !== "ready" || noRoutes}
             onChange={(event) => onRouteChange(event.target.value)}
             className="max-w-full disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
             style={{

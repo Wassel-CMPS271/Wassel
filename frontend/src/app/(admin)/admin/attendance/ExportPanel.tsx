@@ -29,7 +29,12 @@ const FAILURE_TEXT: Record<Failure, string> = {
 
 const minTarget = { minHeight: sizing.tapTarget };
 
-// Downloaded the same way for every browser: an object URL on a temporary, invisible <a download>.
+// Downloaded the same way for every browser: an object URL on a temporary, invisible <a download>. The
+// object URL is revoked 10s after the click rather than right away: revoking it immediately after click()
+// has been seen to cut off the download in some browsers, since click() only starts navigating to the URL
+// and doesn't wait for the browser to have read it.
+const REVOKE_DELAY_MS = 10_000;
+
 function downloadBlob(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -38,7 +43,7 @@ function downloadBlob(blob: Blob, fileName: string) {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
 }
 
 // The admin's CSV download (SCRUM-277 decision): day totals only, for the whole school, whatever route
@@ -79,6 +84,11 @@ export function ExportPanel({ range, disabled }: { range: AttendanceRange; disab
       <Button variant="secondary" style={minTarget} disabled={disabled || state === "busy"} onClick={download}>
         {state === "busy" ? "Preparing file…" : "Download CSV"}
       </Button>
+      {/* The applied range (the caller's own state, updated only on Apply), never the half-typed draft in
+          the date fields above, so this never gets ahead of what Download CSV itself will send. */}
+      <p className="text-sm" style={{ color: darkTheme.text.secondary }}>
+        Downloads {range.from} to {range.to}
+      </p>
       <span role="status" className="text-sm" style={{ color: darkTheme.text.secondary }}>
         {state === "busy" ? "Preparing file…" : state === "done" && fileName ? `Downloaded ${fileName}` : ""}
       </span>
