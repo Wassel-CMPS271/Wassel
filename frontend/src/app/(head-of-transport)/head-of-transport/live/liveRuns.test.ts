@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunLocation, RunSummary } from "@/lib/api/runs";
-import { activeRunViews } from "./liveRuns";
+import { liveRunViews } from "./liveRuns";
 
 function run(overrides: Partial<RunSummary> = {}): RunSummary {
   return {
@@ -41,34 +41,48 @@ function location(overrides: Partial<RunLocation> = {}): RunLocation {
   };
 }
 
-describe("activeRunViews", () => {
-  it("keeps only IN_PROGRESS runs, in /runs order, matched to locations by runId whatever their order", () => {
+describe("liveRunViews", () => {
+  it("keeps NOT_STARTED and IN_PROGRESS runs, drops FINISHED, in /runs order, matched to locations by runId", () => {
     const runs = [
       run({ id: "a", state: "NOT_STARTED" }),
       run({ id: "b" }),
       run({ id: "c", state: "FINISHED" }),
       run({ id: "d" }),
     ];
-    const views = activeRunViews(runs, [location({ runId: "d", remainingStops: 1 }), location({ runId: "b" })]);
-    expect(views.map((view) => view.run.id)).toEqual(["b", "d"]);
-    expect(views[0].remainingStops).toBe(3);
-    expect(views[1].remainingStops).toBe(1);
+    const views = liveRunViews(runs, [location({ runId: "d", remainingStops: 1 }), location({ runId: "b" })]);
+    expect(views.map((view) => view.run.id)).toEqual(["a", "b", "d"]);
+    expect(views[0].remainingStops).toBeNull();
+    expect(views[1].remainingStops).toBe(3);
+    expect(views[2].remainingStops).toBe(1);
   });
 
-  it("ignores a location whose run is not IN_PROGRESS in /runs (the two reads raced)", () => {
-    const views = activeRunViews([run({ id: "a", state: "NOT_STARTED" })], [location({ runId: "a" })]);
+  it("a NOT_STARTED run ignores a location row for it (the two reads raced): the same empty view as having none", () => {
+    const [view] = liveRunViews([run({ id: "a", state: "NOT_STARTED" })], [location({ runId: "a" })]);
+    expect(view).toEqual({
+      run: run({ id: "a", state: "NOT_STARTED" }),
+      freshness: null,
+      unavailableReason: null,
+      position: null,
+      remainingStops: null,
+      nextStop: null,
+      serverLateFlag: null,
+    });
+  });
+
+  it("a FINISHED run never gets a view, even with a location row for it (the two reads raced)", () => {
+    const views = liveRunViews([run({ id: "a", state: "FINISHED" })], [location({ runId: "a" })]);
     expect(views).toEqual([]);
   });
 
   it("ignores a location for a run missing from /runs", () => {
-    expect(activeRunViews([run()], [location({ runId: "elsewhere" })])).toEqual([
+    expect(liveRunViews([run()], [location({ runId: "elsewhere" })])).toEqual([
       expect.objectContaining({ freshness: null }),
     ]);
   });
 
   it("an IN_PROGRESS run without a location row (or before /locations answers) has no freshness, not UNAVAILABLE", () => {
     for (const locations of [null, []]) {
-      const [view] = activeRunViews([run()], locations);
+      const [view] = liveRunViews([run()], locations);
       expect(view).toEqual({
         run: run(),
         freshness: null,
@@ -81,8 +95,23 @@ describe("activeRunViews", () => {
     }
   });
 
+  it("a NOT_STARTED run without a location row has the same empty shape as an IN_PROGRESS run with none", () => {
+    for (const locations of [null, []]) {
+      const [view] = liveRunViews([run({ id: "a", state: "NOT_STARTED" })], locations);
+      expect(view).toEqual({
+        run: run({ id: "a", state: "NOT_STARTED" }),
+        freshness: null,
+        unavailableReason: null,
+        position: null,
+        remainingStops: null,
+        nextStop: null,
+        serverLateFlag: null,
+      });
+    }
+  });
+
   it("LIVE: the server's status, position and estimate as sent, planned and live estimate in separate fields", () => {
-    const [view] = activeRunViews([run()], [location()]);
+    const [view] = liveRunViews([run()], [location()]);
     expect(view.freshness).toBe("LIVE");
     expect(view.unavailableReason).toBeNull();
     expect(view.position).toBe(position);
@@ -105,7 +134,7 @@ describe("activeRunViews", () => {
         estimate: { arrivesAt: "2026-11-16T06:30:00Z", secondsAway: 4000 },
       },
     });
-    const [view] = activeRunViews([run()], [lateLooking]);
+    const [view] = liveRunViews([run()], [lateLooking]);
     expect(view.serverLateFlag).toBeNull();
     expect(Object.keys(view)).not.toContain("late");
     expect(Object.keys(view.nextStop ?? {})).not.toContain("late");
@@ -113,14 +142,14 @@ describe("activeRunViews", () => {
 
   it("keeps the server's freshness as sent, never re-classified from ageSeconds", () => {
     const old = { ...position, ageSeconds: 200 };
-    const [view] = activeRunViews([run()], [location({ status: "LIVE", position: old })]);
+    const [view] = liveRunViews([run()], [location({ status: "LIVE", position: old })]);
     expect(view.freshness).toBe("LIVE");
     expect(view.position?.ageSeconds).toBe(200);
   });
 
   it("STALE: position and age kept, no live estimate even if one was sent", () => {
     const stale = { ...position, ageSeconds: 140 };
-    const [view] = activeRunViews([run()], [location({ status: "STALE", position: stale })]);
+    const [view] = liveRunViews([run()], [location({ status: "STALE", position: stale })]);
     expect(view.freshness).toBe("STALE");
     expect(view.position).toBe(stale);
     expect(view.unavailableReason).toBeNull();
@@ -129,7 +158,7 @@ describe("activeRunViews", () => {
   });
 
   it("UNAVAILABLE with locationSharing false is NOT_SHARING", () => {
-    const [view] = activeRunViews(
+    const [view] = liveRunViews(
       [run({ locationSharing: false })],
       [location({ status: "UNAVAILABLE", position: null })],
     );
@@ -140,12 +169,12 @@ describe("activeRunViews", () => {
   });
 
   it("UNAVAILABLE with locationSharing true is NO_RECENT_POSITION", () => {
-    const [view] = activeRunViews([run()], [location({ status: "UNAVAILABLE", position: null })]);
+    const [view] = liveRunViews([run()], [location({ status: "UNAVAILABLE", position: null })]);
     expect(view.unavailableReason).toBe("NO_RECENT_POSITION");
   });
 
   it("an afternoon run's next stop has no planned time; the live estimate stays separate", () => {
-    const [view] = activeRunViews(
+    const [view] = liveRunViews(
       [run({ direction: "AFTERNOON" })],
       [location({ nextStop: { studentId: "s-1", firstName: "Sara", lastName: "Khoury", plannedTime: null, estimate } })],
     );
@@ -154,7 +183,7 @@ describe("activeRunViews", () => {
   });
 
   it("a LIVE stop with no pin has no estimate", () => {
-    const [view] = activeRunViews(
+    const [view] = liveRunViews(
       [run()],
       [location({ nextStop: { studentId: "s-3", firstName: "Hadi", lastName: "Rizk", plannedTime: "07:25", estimate: null } })],
     );
@@ -162,14 +191,14 @@ describe("activeRunViews", () => {
   });
 
   it("all stops done: remainingStops 0 and no next stop", () => {
-    const [view] = activeRunViews([run()], [location({ remainingStops: 0, nextStop: null })]);
+    const [view] = liveRunViews([run()], [location({ remainingStops: 0, nextStop: null })]);
     expect(view.remainingStops).toBe(0);
     expect(view.nextStop).toBeNull();
   });
 
   it("keeps the run object as the server sent it", () => {
     const summary = run();
-    const [view] = activeRunViews([summary], [location()]);
+    const [view] = liveRunViews([summary], [location()]);
     expect(view.run).toBe(summary);
   });
 });

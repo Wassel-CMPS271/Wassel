@@ -1,5 +1,5 @@
 // The live control screen (SCRUM-274), end to end against a stubbed fetch — the real request() runs, like
-// runs.test.ts, rather than mocking the API modules — so these exercise useLivePolling, activeRunViews,
+// runs.test.ts, rather than mocking the API modules — so these exercise useLivePolling, liveRunViews,
 // RunControlRow, FreshnessStatus and ReassignDriverPanel together the way the browser would.
 
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
@@ -163,16 +163,16 @@ describe("Live runs page: loading and date", () => {
     render(<LiveRunsPage />);
     await flush();
     expect(screen.getByRole("heading", { level: 1, name: "Live runs" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Runs in progress" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Today's runs" })).toBeInTheDocument();
   });
 });
 
 describe("Live runs page: empty states", () => {
-  it("says no runs are in progress on an ordinary school day with none active", async () => {
+  it("says no runs are waiting to start or in progress on an ordinary school day with none", async () => {
     stubBackend(defaultBackend());
     render(<LiveRunsPage />);
     await flush();
-    expect(screen.getByText("No runs are in progress right now.")).toBeInTheDocument();
+    expect(screen.getByText("No runs are waiting to start or in progress.")).toBeInTheDocument();
   });
 
   it("says the school is closed on a holiday", async () => {
@@ -182,7 +182,21 @@ describe("Live runs page: empty states", () => {
     render(<LiveRunsPage />);
     await flush();
     expect(screen.getByText("School is closed today, so no runs are scheduled.")).toBeInTheDocument();
-    expect(screen.queryByText("No runs are in progress right now.")).not.toBeInTheDocument();
+    expect(screen.queryByText("No runs are waiting to start or in progress.")).not.toBeInTheDocument();
+  });
+
+  it("says all of today's runs have finished when every run is FINISHED (S301)", async () => {
+    const backend = defaultBackend();
+    backend.runsDay.body = {
+      date: "2026-11-16",
+      dayType: "SCHOOL_DAY",
+      runs: [run({ id: "a", state: "FINISHED" }), run({ id: "b", state: "FINISHED", direction: "AFTERNOON" })],
+    };
+    stubBackend(backend);
+    render(<LiveRunsPage />);
+    await flush();
+    expect(screen.getByText("All of today's runs have finished.")).toBeInTheDocument();
+    expect(screen.queryByText("No runs are waiting to start or in progress.")).not.toBeInTheDocument();
   });
 });
 
@@ -244,6 +258,43 @@ describe("Live runs page: rows", () => {
     expect(screen.getByRole("heading", { name: "Hamra (afternoon)" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reassign driver for Hamra (morning)" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reassign driver for Hamra (afternoon)" })).toBeInTheDocument();
+  });
+
+  it("shows a NOT_STARTED run as 'Not started', alongside an IN_PROGRESS one, both with a Reassign driver button (S301)", async () => {
+    const backend = defaultBackend();
+    backend.runsDay.body = {
+      date: "2026-11-16",
+      dayType: "SCHOOL_DAY",
+      runs: [
+        run({ id: "not-started-run", route: { id: "r1", name: "Hamra" }, state: "NOT_STARTED", startedAt: null }),
+        run({ id: "in-progress-run", route: { id: "r2", name: "Verdun" }, direction: "AFTERNOON" }),
+      ],
+    };
+    backend.locations.body = [location({ runId: "in-progress-run" })];
+    stubBackend(backend);
+    render(<LiveRunsPage />);
+    await flush();
+
+    expect(screen.getByText("Not started")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reassign driver for Hamra (morning)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reassign driver for Verdun (afternoon)" })).toBeInTheDocument();
+  });
+
+  it("a FINISHED run never gets a row or a Reassign button, even with a stray location row for it (S301)", async () => {
+    const backend = defaultBackend();
+    backend.runsDay.body = {
+      date: "2026-11-16",
+      dayType: "SCHOOL_DAY",
+      runs: [run({ id: "finished-run", state: "FINISHED" })],
+    };
+    backend.locations.body = [location({ runId: "finished-run" })];
+    stubBackend(backend);
+    render(<LiveRunsPage />);
+    await flush();
+
+    expect(screen.queryByRole("heading", { name: "Hamra (morning)" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Reassign driver/ })).not.toBeInTheDocument();
+    expect(screen.getByText("All of today's runs have finished.")).toBeInTheDocument();
   });
 });
 
@@ -478,5 +529,107 @@ describe("Live runs page: opening the reassign panel", () => {
     fireEvent.keyDown(dialog, { key: "Escape" });
     await flush();
     expect(document.activeElement).toBe(screen.getByRole("main"));
+  });
+
+  it("reassigning a NOT_STARTED run sends driverId/fromDriverId, shows success, and reloads /runs (SCRUM-301)", async () => {
+    const backend = defaultBackend();
+    backend.runsDay.body = {
+      date: "2026-11-16",
+      dayType: "SCHOOL_DAY",
+      runs: [
+        run({ id: "not-started-run", state: "NOT_STARTED", startedAt: null }),
+        run({ id: "in-progress-run", route: { id: "route-2", name: "Verdun" }, direction: "AFTERNOON" }),
+      ],
+    };
+    backend.locations.body = [location({ runId: "in-progress-run" })];
+    backend.drivers.body = [driver("d-1"), driver("d-2")];
+    backend.routes.body = [route("route-1", "d-1")];
+    backend.reassign = {
+      status: 201,
+      body: run({
+        id: "not-started-run",
+        state: "NOT_STARTED",
+        startedAt: null,
+        driver: { id: "d-2", firstName: "d-2", lastName: "x" },
+      }),
+    };
+    const fetchMock = stubBackend(backend);
+    render(<LiveRunsPage />);
+    await flush();
+
+    const reassignButton = screen.getByRole("button", { name: "Reassign driver for Hamra (morning)" });
+    reassignButton.focus();
+    fireEvent.click(reassignButton);
+    await flush();
+    const dialog = screen.getByRole("dialog");
+
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "New driver" }), { target: { value: "d-2" } });
+    // Reflects the backend's post-change world before the panel reloads candidates on success (as
+    // ReassignDriverPanel.test.tsx's own success test does), so d-1 reads as spare, not still "on a route".
+    backend.routes.body = [route("route-1", "d-2")];
+    fireEvent.click(within(dialog).getByRole("button", { name: "Submit" }));
+    await flush();
+
+    // The real request(), behind the stubbed fetch: only the fields useReassign.submit actually sends —
+    // no `reason` key at all when none was typed (useReassign.ts: "A blank reason is left out, not sent
+    // as \"\"").
+    const postCall = fetchMock.mock.calls.find(
+      ([url, init]) =>
+        url === `${BASE}/runs/not-started-run/reassignments` && (init as { method?: string } | undefined)?.method === "POST",
+    );
+    expect(postCall).toBeDefined();
+    const [, postInit] = postCall as [string, { body: string }];
+    expect(JSON.parse(postInit.body)).toEqual({ driverId: "d-2", fromDriverId: "d-1" });
+
+    expect(within(dialog).getByRole("status")).toHaveTextContent(
+      "d-2 x now drives Hamra, from now on, for both of today's runs.",
+    );
+
+    // /runs was loaded again (the initial load, plus the post-success refreshRuns()).
+    const runsCalls = fetchMock.mock.calls.filter(([url]) => url === `${BASE}/runs`);
+    expect(runsCalls.length).toBeGreaterThanOrEqual(2);
+
+    // Closes it: Escape moves focus back to the button synchronously, inside onClose, before the exit
+    // animation even starts (same proof the "if the run finishes while the panel is open" test above uses,
+    // rather than timing out the exit animation with advance(500) — a second such wait in one file is what
+    // made the dialog's own entry animation flake in CI; see the note in step 3 of this ticket's follow-up).
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(reassignButton).toHaveFocus();
+    await flush();
+  });
+
+  it("a 409 'Run is FINISHED' answer on a NOT_STARTED run's reassignment shows the finished message (SCRUM-301)", async () => {
+    const backend = defaultBackend();
+    backend.runsDay.body = {
+      date: "2026-11-16",
+      dayType: "SCHOOL_DAY",
+      runs: [run({ id: "not-started-run", state: "NOT_STARTED", startedAt: null })],
+    };
+    backend.drivers.body = [driver("d-1"), driver("d-2")];
+    backend.routes.body = [route("route-1", "d-1")];
+    backend.reassign = { status: 409, body: { detail: "Run is FINISHED, so it cannot be reassigned" } };
+    stubBackend(backend);
+    render(<LiveRunsPage />);
+    await flush();
+
+    const reassignButton = screen.getByRole("button", { name: "Reassign driver for Hamra (morning)" });
+    reassignButton.focus();
+    fireEvent.click(reassignButton);
+    await flush();
+    const dialog = screen.getByRole("dialog");
+
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "New driver" }), { target: { value: "d-2" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Submit" }));
+    await flush();
+
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(
+      "This run has already finished, so its driver can't be changed.",
+    );
+
+    // Closes it the same lightweight way as above: the synchronous focus-return proves Escape closed it,
+    // without timing out the exit animation.
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(reassignButton).toHaveFocus();
+    await flush();
   });
 });
