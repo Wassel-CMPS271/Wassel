@@ -154,7 +154,7 @@ try {
   // delete-on-run artifacts are ignored by git and never uploaded by CI.
   const credentials = resolve(artifacts, "credentials.json");
   writeFileSync(credentials, JSON.stringify(authentication ? { password: env.WASSEL_E2E_PASSWORD, accounts: { ADMIN: "admin@auth-e2e.invalid", HEAD_OF_TRANSPORT: "auth+head@auth-e2e.invalid", DRIVER: "auth+driver-karim@auth-e2e.invalid", PARENT: "auth+parent@auth-e2e.invalid" } } : { email: "routing-head@e2e.invalid", password: env.WASSEL_E2E_PASSWORD }), { mode: 0o600 });
-  await run(process.execPath, ["node_modules/@playwright/test/cli.js", "test", ...(suite === "operations" ? ["operations-address.e2e.ts", "operations-replay.e2e.ts", "operations-admin-transport.e2e.ts"] : suite === "absences" ? ["absences.e2e.ts"] : authentication ? ["auth.e2e.ts", "auth-revocation.e2e.ts"] : ["routing.e2e.ts"]), ...(suite === "operations" ? ["--reporter=list,./e2e/safe-summary-reporter.ts"] : []), ...args], frontend);
+  await run(process.execPath, ["node_modules/@playwright/test/cli.js", "test", ...(suite === "operations" ? ["operations-address.e2e.ts", "operations-replay.e2e.ts", "operations-admin-transport.e2e.ts", "operations-admin-health.e2e.ts"] : suite === "absences" ? ["absences.e2e.ts"] : authentication ? ["auth.e2e.ts", "auth-revocation.e2e.ts"] : ["routing.e2e.ts"]), ...(suite === "operations" ? ["--reporter=list,./e2e/safe-summary-reporter.ts"] : []), ...args], frontend);
 } catch (error) {
   console.error(`E2E FAILED: ${error.message}`); process.exitCode = 1;
 } finally {

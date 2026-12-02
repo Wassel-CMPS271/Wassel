@@ -1,6 +1,7 @@
 package com.wassel.backend.auth.config;
 
 import com.wassel.backend.auth.service.JwtService;
+import com.wassel.backend.monitoring.service.RequestLogContext;
 import com.wassel.backend.users.entity.User;
 import com.wassel.backend.users.service.UserService;
 import jakarta.servlet.FilterChain;
@@ -44,6 +45,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 	}
 
 	private void authenticate(User user) {
+		RequestLogContext.signedIn(user.getId(), user.getRole().name());
 		SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
 				user, null, List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()))));
 	}

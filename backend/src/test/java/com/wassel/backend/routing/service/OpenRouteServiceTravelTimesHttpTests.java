@@ -1,10 +1,14 @@
 package com.wassel.backend.routing.service;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.sun.net.httpserver.HttpServer;
 import com.wassel.backend.routing.config.OpenRouteServiceProperties;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.client.RestClient;
 
 import java.io.IOException;
@@ -31,6 +35,7 @@ import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -432,6 +437,34 @@ class OpenRouteServiceTravelTimesHttpTests {
 
 		assertStraightLine(points(3), client.matrix(points(3)));
 		assertStraightLine(points(3), client.matrix(points(3)));
+	}
+
+	@Test
+	void aFailedCallIsLoggedByClassOnlyWithNoMessageOrStackTrace() throws IOException {
+		int closedPort;
+		try (ServerSocket socket = new ServerSocket(0)) {
+			closedPort = socket.getLocalPort();
+		}
+		Logger logger = (Logger) LoggerFactory.getLogger(OpenRouteServiceTravelTimes.class);
+		ListAppender<ILoggingEvent> events = new ListAppender<>();
+		events.start();
+		logger.addAppender(events);
+		try {
+			// A null point is a bug of the caller: the outer handler logs it, and the fallback then fails the same way.
+			List<Coordinate> broken = Arrays.asList(new Coordinate(33.8, 35.5), null);
+			assertThrows(NullPointerException.class,
+					() -> client("http://127.0.0.1:" + closedPort, KEY, Duration.ofSeconds(2)).matrix(broken));
+
+			ILoggingEvent warn = events.list.stream().filter(e -> e.getFormattedMessage().contains("failed")).findFirst()
+					.orElseThrow();
+			// The message and trace of a failed call can quote the coordinates of homes, so only the class is logged.
+			assertTrue(warn.getFormattedMessage().endsWith("NullPointerException"), warn.getFormattedMessage());
+			assertFalse(warn.getFormattedMessage().contains("because"), "no helpful-NPE message");
+			assertEquals(null, warn.getThrowableProxy());
+		}
+		finally {
+			logger.detachAppender(events);
+		}
 	}
 
 	@Test

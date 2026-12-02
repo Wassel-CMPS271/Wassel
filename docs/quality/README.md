@@ -67,3 +67,5 @@ The previous SCRUM-303 1December reading remains for history; the latest success
 develop push is listed separately. There was **no develop push CI on27November**,
 so no historical reading is invented for that date. This closes recoverable daily
 documentation gaps; it does not certify an unmeasured date or replace native gates.
+
+The logging and monitoring demo script for the final presentation is [demo-logging-checklist.md](demo-logging-checklist.md).

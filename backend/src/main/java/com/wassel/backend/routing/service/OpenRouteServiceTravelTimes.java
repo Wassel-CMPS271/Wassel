@@ -129,7 +129,8 @@ public class OpenRouteServiceTravelTimes implements TravelTimes {
 		try {
 			return roadTimes(points);
 		} catch (RuntimeException e) {
-			log.warn("Road travel times failed, using straight-line estimates: {}", e.getMessage(), e);
+			// The class only: a message or stack trace can quote the coordinates of homes.
+			log.warn("Road travel times failed, using straight-line estimates: {}", e.getClass().getSimpleName());
 			return fallback.matrix(points);
 		}
 	}
